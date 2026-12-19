@@ -1,5 +1,5 @@
 {
-  "name": "marathon94-web",
+  "name": "aleph94-web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -19,5 +19,8 @@
     "typescript-eslint": "^8.26.1",
     "vite": "^6.2.1",
     "vitest": "^3.0.8"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4"
   }
 }

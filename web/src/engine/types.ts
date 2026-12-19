@@ -45,8 +45,3 @@ export type EngineEvent =
   | { readonly type: 'RESUME'; readonly pointerLocked: boolean }
   | { readonly type: 'FAIL'; readonly message: string; readonly recoverable: boolean }
   | { readonly type: 'RESET' };
-
-export interface WasmProbeResult {
-  readonly ready: boolean;
-  readonly detail: string;
-}

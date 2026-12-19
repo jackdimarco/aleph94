@@ -11,7 +11,7 @@ export interface ScenarioCacheStore {
   delete(key: string): Promise<void>;
 }
 
-const DB_NAME = 'marathon94-cache';
+const DB_NAME = 'aleph94-cache';
 const DB_VERSION = 1;
 const STORE_NAME = 'scenarios';
 

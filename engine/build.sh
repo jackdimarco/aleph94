@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="/workspace"
 VENDOR_DIR="${ROOT_DIR}/vendor/alephone"
 PATCH_DIR="${ROOT_DIR}/engine/patches"
-BUILD_ROOT="/tmp/marathon94-build"
+BUILD_ROOT="/tmp/aleph94-build"
 SRC_DIR="${BUILD_ROOT}/src"
 PKGDATA_DIR="${BUILD_ROOT}/pkgdata"
 OUT_DIR="${ROOT_DIR}/web/public/wasm"
@@ -20,7 +20,7 @@ rm -rf "${SRC_DIR}" "${PKGDATA_DIR}"
 mkdir -p "${SRC_DIR}" "${PKGDATA_DIR}/MML" "${PKGDATA_DIR}/Plugins/Default_Theme" "${OUT_DIR}"
 
 cp -a "${VENDOR_DIR}/." "${SRC_DIR}/"
-find "${SRC_DIR}" -type f \( -name '*.ac' -o -name '*.am' -o -name '*.m4' -o -name 'alephversion.h' \) -exec sed -i 's/\r$//' {} +
+find "${SRC_DIR}" -type f \( -name '*.ac' -o -name '*.am' -o -name '*.m4' -o -name '*.h' -o -name '*.cpp' -o -name '*.c' \) -exec sed -i 's/\r$//' {} +
 
 cp -f "${SRC_DIR}/data/Interface_Rects.mml" "${SRC_DIR}/data/Transparent_Liquids.mml" "${SRC_DIR}/data/Transparent_Sprites.mml" "${PKGDATA_DIR}/MML/"
 cp -f "${SRC_DIR}/data/default_theme/Plugin.xml" "${PKGDATA_DIR}/Plugins/Default_Theme/"
@@ -49,8 +49,8 @@ export CPP="emcc -E"
 export CXXCPP="em++ -E"
 export CPPFLAGS="-I${SYSROOT}/include -I${ASIO_INC} -DASIO_STANDALONE=1 -DASIO_DISABLE_THREADS=1"
 export CFLAGS="-O2 ${EM_PORTS}"
-export CXXFLAGS="-O2 -std=c++17 ${EM_PORTS}"
-export LDFLAGS="-O2 -L${SYSROOT}/lib ${EM_PORTS}"
+export CXXFLAGS="-O2 -std=c++17 -fexceptions ${EM_PORTS}"
+export LDFLAGS="-O2 -L${SYSROOT}/lib -fexceptions ${EM_PORTS}"
 
 if ! emconfigure ./configure \
   --host=wasm32-unknown-emscripten \
@@ -77,7 +77,7 @@ if ! emconfigure ./configure \
   exit 1
 fi
 
-LINK_FLAGS="${LDFLAGS} -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=65536 -sFORCE_FILESYSTEM=1 -sINVOKE_RUN=0 -sMODULARIZE=1 -sEXPORT_NAME=createAlephOneModule -sEXPORTED_RUNTIME_METHODS=[\"FS\",\"IDBFS\",\"callMain\"] -lidbfs.js -sSDL2_IMAGE_FORMATS=[\"png\",\"bmp\",\"jpg\"] --embed-file ${PKGDATA_DIR}@/usr/local/share/AlephOne"
+LINK_FLAGS="${LDFLAGS} -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=2097152 -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=131072 -sASSERTIONS=1 -sFORCE_FILESYSTEM=1 -sINVOKE_RUN=0 -sMODULARIZE=1 -sEXPORT_NAME=createAlephOneModule -sEXPORTED_RUNTIME_METHODS=[\"FS\",\"IDBFS\",\"callMain\"] -lidbfs.js -sSDL2_IMAGE_FORMATS=[\"png\",\"bmp\",\"jpg\"] --embed-file ${PKGDATA_DIR}@/usr/local/share/AlephOne"
 
 emmake make -j"$(nproc)" LDFLAGS="${LINK_FLAGS}"
 
