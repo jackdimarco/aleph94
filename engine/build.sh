@@ -4,9 +4,11 @@ set -euo pipefail
 ROOT_DIR="/workspace"
 VENDOR_DIR="${ROOT_DIR}/vendor/alephone"
 PATCH_DIR="${ROOT_DIR}/engine/patches"
-BUILD_ROOT="${ROOT_DIR}/engine/build"
+BUILD_ROOT="/tmp/marathon94-build"
 SRC_DIR="${BUILD_ROOT}/src"
+PKGDATA_DIR="${BUILD_ROOT}/pkgdata"
 OUT_DIR="${ROOT_DIR}/web/public/wasm"
+SYSROOT="${EM_SYSROOT:-/opt/em-sysroot}"
 
 if [[ ! -f "${VENDOR_DIR}/configure.ac" ]]; then
   echo "Missing upstream Aleph One source at vendor/alephone." >&2
@@ -14,10 +16,15 @@ if [[ ! -f "${VENDOR_DIR}/configure.ac" ]]; then
   exit 1
 fi
 
-rm -rf "${SRC_DIR}"
-mkdir -p "${SRC_DIR}" "${OUT_DIR}"
+rm -rf "${SRC_DIR}" "${PKGDATA_DIR}"
+mkdir -p "${SRC_DIR}" "${PKGDATA_DIR}/MML" "${PKGDATA_DIR}/Plugins/Default_Theme" "${OUT_DIR}"
 
 cp -a "${VENDOR_DIR}/." "${SRC_DIR}/"
+find "${SRC_DIR}" -type f \( -name '*.ac' -o -name '*.am' -o -name '*.m4' -o -name 'alephversion.h' \) -exec sed -i 's/\r$//' {} +
+
+cp -f "${SRC_DIR}/data/Interface_Rects.mml" "${SRC_DIR}/data/Transparent_Liquids.mml" "${SRC_DIR}/data/Transparent_Sprites.mml" "${PKGDATA_DIR}/MML/"
+cp -f "${SRC_DIR}/data/default_theme/Plugin.xml" "${PKGDATA_DIR}/Plugins/Default_Theme/"
+cp -a "${SRC_DIR}/data/default_theme/resources" "${PKGDATA_DIR}/Plugins/Default_Theme/"
 
 shopt -s nullglob
 for patch_file in "${PATCH_DIR}"/*.patch; do
@@ -29,24 +36,50 @@ shopt -u nullglob
 cd "${SRC_DIR}"
 autoreconf -i
 
-EM_PORTS="-sUSE_SDL=2 -sUSE_SDL_IMAGE=2 -sUSE_SDL_TTF=2 -sUSE_ZLIB=1 -sUSE_LIBPNG=1 -sUSE_OGG=1 -sUSE_VORBIS=1"
+export EM_PKG_CONFIG_PATH="${SYSROOT}/lib/pkgconfig"
+export PKG_CONFIG_LIBDIR="${SYSROOT}/lib/pkgconfig"
+export PKG_CONFIG_PATH="${SYSROOT}/lib/pkgconfig"
+
+ASIO_INC="${BUILD_ROOT}/asio-include"
+mkdir -p "${ASIO_INC}"
+cp -a /usr/include/asio.hpp /usr/include/asio "${ASIO_INC}/"
+
+EM_PORTS="-sUSE_SDL=2 -sUSE_SDL_IMAGE=2 -sUSE_SDL_TTF=2 -sUSE_ZLIB=1 -sUSE_LIBPNG=1"
+export CPP="emcc -E"
+export CXXCPP="em++ -E"
+export CPPFLAGS="-I${SYSROOT}/include -I${ASIO_INC} -DASIO_STANDALONE=1 -DASIO_DISABLE_THREADS=1"
 export CFLAGS="-O2 ${EM_PORTS}"
-export CXXFLAGS="-O2 -std=c++17 ${EM_PORTS} -I/usr/include"
-export LDFLAGS="-O2 ${EM_PORTS} -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sFORCE_FILESYSTEM=1 -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createAlephOneModule -lidbfs.js"
+export CXXFLAGS="-O2 -std=c++17 ${EM_PORTS}"
+export LDFLAGS="-O2 -L${SYSROOT}/lib ${EM_PORTS}"
 
-emconfigure ./configure \
+if ! emconfigure ./configure \
   --host=wasm32-unknown-emscripten \
-  --without-ffmpeg \
-  --without-speex \
+  --with-boost="${SYSROOT}" \
+  --with-boost-libdir="${SYSROOT}/lib" \
   --without-curl \
+  --without-zzip \
   --without-miniupnpc \
-  --without-zziplib \
-  --without-smpeg \
-  --without-mad \
-  --without-sndfile \
-  --disable-opengl
+  --without-vpx \
+  --without-matroska \
+  --without-ebml \
+  --without-vorbis \
+  --without-vorbisenc \
+  --without-libyuv \
+  --without-catch2 \
+  --without-nfd \
+  --disable-opengl \
+  ac_cv_exeext=.js \
+  ac_cv_lib_boost_filesystem_exit=yes \
+  PKG_CONFIG_LIBDIR="${SYSROOT}/lib/pkgconfig" \
+  PKG_CONFIG_PATH="${SYSROOT}/lib/pkgconfig"; then
+  echo "=== config.log error excerpt ===" >&2
+  grep -n -C 12 'failed\|error:' config.log | tail -n 80 >&2
+  exit 1
+fi
 
-emmake make -j"$(nproc)"
+LINK_FLAGS="${LDFLAGS} -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=65536 -sFORCE_FILESYSTEM=1 -sINVOKE_RUN=0 -sMODULARIZE=1 -sEXPORT_NAME=createAlephOneModule -sEXPORTED_RUNTIME_METHODS=[\"FS\",\"IDBFS\",\"callMain\"] -lidbfs.js -sSDL2_IMAGE_FORMATS=[\"png\",\"bmp\",\"jpg\"] --embed-file ${PKGDATA_DIR}@/usr/local/share/AlephOne"
+
+emmake make -j"$(nproc)" LDFLAGS="${LINK_FLAGS}"
 
 cp -f "${SRC_DIR}/Source_Files/alephone.js" "${OUT_DIR}/alephone.js"
 cp -f "${SRC_DIR}/Source_Files/alephone.wasm" "${OUT_DIR}/alephone.wasm"

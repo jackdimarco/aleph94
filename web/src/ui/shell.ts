@@ -9,6 +9,12 @@ import type {
 } from '../engine/types';
 import { probeWasmEngine } from '../engine/wasmProbe';
 import {
+  flushPersistentHome,
+  hasEmbeddedDefaultTheme,
+  loadAlephOneModule,
+  type AlephOneModule,
+} from '../engine/wasmRuntime';
+import {
   IndexedDbScenarioCache,
   type ScenarioCacheStore,
 } from '../storage/assetCache';
@@ -48,6 +54,7 @@ export function mountPlayerShell(
     detail: 'Checking WebAssembly engine bundle...',
   };
   let cachedScenarioLabel = 'None cached';
+  let activeModule: AlephOneModule | null = null;
 
   container.innerHTML = `
     <div class="m94-root">
@@ -213,6 +220,40 @@ export function mountPlayerShell(
     }
   }
 
+  async function bootEngineRuntime(): Promise<void> {
+    dispatch({ type: 'LOAD_SCENARIO', scenario: CLASSIC_MARATHON_SCENARIO });
+    dispatch({ type: 'ASSETS_READY' });
+
+    try {
+      const module =
+        activeModule ??
+        (await loadAlephOneModule(canvasEl, {
+          onLog: (line) => {
+            console.info(`[alephone] ${line}`);
+          },
+          onErrorLog: (line) => {
+            console.warn(`[alephone] ${line}`);
+          },
+        }));
+      activeModule = module;
+
+      const themeReady = hasEmbeddedDefaultTheme(module);
+      wasmStatus = {
+        ready: true,
+        detail: themeReady
+          ? 'Aleph One WASM initialized (IDBFS mounted, Default_Theme verified). Scenario data loader coming next.'
+          : 'Aleph One WASM initialized (IDBFS mounted, Default_Theme missing).',
+      };
+      dispatch({ type: 'RESET' });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? `Failed to initialize Aleph One WASM: ${error.message}`
+          : 'Failed to initialize Aleph One WASM.';
+      dispatch({ type: 'FAIL', message, recoverable: true });
+    }
+  }
+
   launchBtn.addEventListener('click', () => {
     if (state.phase === 'paused') {
       void Promise.resolve(canvasEl.requestPointerLock()).catch(() => undefined);
@@ -229,7 +270,13 @@ export function mountPlayerShell(
       return;
     }
 
-    dispatch({ type: 'LOAD_SCENARIO', scenario: CLASSIC_MARATHON_SCENARIO });
+    void bootEngineRuntime();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && activeModule) {
+      void flushPersistentHome(activeModule).catch(() => undefined);
+    }
   });
 
   fullscreenBtn.addEventListener('click', () => {
