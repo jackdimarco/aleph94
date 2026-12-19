@@ -218,7 +218,7 @@ body,
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
-  width: min(300px, calc(100% - 1.5rem));
+  width: min(340px, calc(100% - 1.5rem));
   padding: 0.9rem 1rem;
   border: 1px solid var(--green);
   background: var(--black);
@@ -263,6 +263,14 @@ body,
   margin: 0;
   color: var(--green-dim);
   text-align: right;
+}
+
+.a94-drawer-note {
+  margin: 0.75rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--green-line);
+  font-size: 0.7rem;
+  color: var(--green-dim);
 }
 
 .a94-drop-cover {

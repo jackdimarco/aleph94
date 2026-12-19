@@ -9,9 +9,14 @@ export function computeFittedViewport(
   bufferWidth: number,
   bufferHeight: number,
   paddingPx: number = 0,
+  maxHeight?: number,
 ): FittedViewport {
   const usableWidth = Math.max(0, stageWidth - paddingPx * 2);
-  const usableHeight = Math.max(0, stageHeight - paddingPx * 2);
+  const paddedHeight = Math.max(0, stageHeight - paddingPx * 2);
+  const usableHeight =
+    maxHeight !== undefined && maxHeight > 0
+      ? Math.min(paddedHeight, maxHeight)
+      : paddedHeight;
 
   if (
     usableWidth <= 0 ||
