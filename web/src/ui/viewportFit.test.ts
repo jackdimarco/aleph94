@@ -31,13 +31,13 @@ describe('computeFittedViewport', () => {
   });
 
   it('caps large displays at maxHeight while scaling down smoothly on smaller viewports', () => {
-    expect(computeFittedViewport(2560, 1300, 960, 600, 72, 1000)).toEqual({
-      width: 1600,
-      height: 1000,
+    expect(computeFittedViewport(2560, 1300, 1280, 720, 42, 1080)).toEqual({
+      width: 1920,
+      height: 1080,
     });
-    expect(computeFittedViewport(1024, 620, 960, 600, 34, 1000)).toEqual({
-      width: 883,
-      height: 552,
+    expect(computeFittedViewport(1024, 620, 1280, 720, 20, 1080)).toEqual({
+      width: 984,
+      height: 553,
     });
   });
 });
