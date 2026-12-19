@@ -78,7 +78,7 @@ export function mountPlayerShell(
   container.innerHTML = `
     <div class="a94-root">
       <header class="a94-bar">
-        <div class="a94-brand">
+        <button type="button" class="a94-brand" data-action="home" aria-label="Aleph94 home">
           <svg class="a94-mark" viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4.5" />
             <circle cx="22.5" cy="26" r="5.5" fill="currentColor" />
@@ -86,8 +86,9 @@ export function mountPlayerShell(
             <circle cx="32" cy="42.5" r="5.5" fill="currentColor" />
           </svg>
           <span>ALEPH94</span>
-        </div>
+        </button>
         <nav class="a94-nav" aria-label="Player actions">
+          <button type="button" class="a94-link" data-action="games" hidden>Games</button>
           <button type="button" class="a94-link" data-action="controls">Controls</button>
           <label class="a94-link">
             Load Scenario
@@ -109,21 +110,71 @@ export function mountPlayerShell(
 
         <section class="a94-launch" data-role="launch-overlay">
           <div class="a94-launch-inner">
-            <h1 class="a94-wordmark">MARATHON</h1>
-            <p class="a94-sub">1994</p>
+            <div class="a94-trilogy" role="list" aria-label="Marathon trilogy">
+              <article class="a94-game a94-game-m1" role="listitem">
+                <div class="a94-game-row">
+                  <div class="a94-game-left">
+                    <div class="a94-emblem" aria-hidden="true">
+                      <span class="a94-numeral">I</span>
+                    </div>
+                    <div class="a94-game-meta">
+                      <h1 class="a94-game-title">MARATHON</h1>
+                      <p class="a94-game-year">1994</p>
+                    </div>
+                  </div>
+                  <button type="button" class="a94-play" data-action="launch">
+                    PLAY
+                  </button>
+                </div>
 
-            <button type="button" class="a94-play" data-action="launch">
-              PLAY
-            </button>
+                <div class="a94-progress" data-role="progress" hidden>
+                  <div class="a94-progress-track">
+                    <div class="a94-progress-fill" data-role="progress-fill"></div>
+                  </div>
+                  <p class="a94-progress-label" data-role="progress-label"></p>
+                </div>
 
-            <div class="a94-progress" data-role="progress" hidden>
-              <div class="a94-progress-track">
-                <div class="a94-progress-fill" data-role="progress-fill"></div>
-              </div>
-              <p class="a94-progress-label" data-role="progress-label"></p>
+                <p class="a94-error" data-role="error-text" hidden></p>
+              </article>
+
+              <article class="a94-game a94-game-m2 a94-game-soon" role="listitem">
+                <div class="a94-game-row">
+                  <div class="a94-game-left">
+                    <div class="a94-emblem" aria-hidden="true">
+                      <span class="a94-numeral">II</span>
+                    </div>
+                    <div class="a94-game-meta">
+                      <h2 class="a94-game-title">MARATHON 2: DURANDAL</h2>
+                      <p class="a94-game-year">1995</p>
+                    </div>
+                  </div>
+                  <span class="a94-soon-tag">COMING SOON</span>
+                </div>
+              </article>
+
+              <article class="a94-game a94-game-m3 a94-game-soon" role="listitem">
+                <div class="a94-game-row">
+                  <div class="a94-game-left">
+                    <div class="a94-emblem" aria-hidden="true">
+                      <svg class="a94-infinity" viewBox="0 0 64 32" fill="none">
+                        <path
+                          d="M18.5 7C12.2 7 7 11.1 7 16C7 20.9 12.2 25 18.5 25C25.5 25 38.5 7 45.5 7C51.8 7 57 11.1 57 16C57 20.9 51.8 25 45.5 25C38.5 25 25.5 7 18.5 7Z"
+                          stroke="currentColor"
+                          stroke-width="4"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </div>
+                    <div class="a94-game-meta">
+                      <h2 class="a94-game-title">MARATHON INFINITY</h2>
+                      <p class="a94-game-year">1996</p>
+                    </div>
+                  </div>
+                  <span class="a94-soon-tag">COMING SOON</span>
+                </div>
+              </article>
             </div>
-
-            <p class="a94-error" data-role="error-text" hidden></p>
           </div>
 
           <p class="a94-footnote">
@@ -167,6 +218,8 @@ export function mountPlayerShell(
 
   const stageEl = requireElement(container, '[data-role="stage"]', HTMLElement);
   const canvasEl = requireElement(container, '#canvas', HTMLCanvasElement);
+  const homeBtn = requireElement(container, '[data-action="home"]', HTMLButtonElement);
+  const gamesBtn = requireElement(container, '[data-action="games"]', HTMLButtonElement);
   const launchOverlayEl = requireElement(container, '[data-role="launch-overlay"]', HTMLElement);
   const launchBtn = requireElement(container, '[data-action="launch"]', HTMLButtonElement);
   const progressEl = requireElement(container, '[data-role="progress"]', HTMLElement);
@@ -193,15 +246,16 @@ export function mountPlayerShell(
   const dropCoverEl = requireElement(container, '[data-role="drop-cover"]', HTMLElement);
 
   function syncCanvasViewport(): void {
-    const stageRect = stageEl.getBoundingClientRect();
+    const stageWidth = stageEl.clientWidth;
+    const stageHeight = stageEl.clientHeight;
     const isFullscreen = Boolean(document.fullscreenElement);
     const paddingPx = isFullscreen
       ? 0
-      : Math.max(20, Math.round(stageRect.height * 0.055));
-    const maxHeight = isFullscreen ? undefined : 1000;
+      : Math.max(16, Math.round(stageHeight * 0.032));
+    const maxHeight = isFullscreen ? undefined : 1080;
     const fitted = computeFittedViewport(
-      stageRect.width,
-      stageRect.height,
+      stageWidth,
+      stageHeight,
       canvasEl.width,
       canvasEl.height,
       paddingPx,
@@ -233,6 +287,10 @@ export function mountPlayerShell(
     attributeFilter: ['width', 'height', 'style'],
   });
 
+  window.addEventListener('resize', () => {
+    syncCanvasViewport();
+  });
+
   document.addEventListener('fullscreenchange', () => {
     syncCanvasViewport();
   });
@@ -244,6 +302,7 @@ export function mountPlayerShell(
     const running = state.phase === 'running' || state.phase === 'paused';
 
     launchOverlayEl.hidden = running;
+    gamesBtn.hidden = !running;
     launchBtn.hidden = busy;
     launchBtn.disabled = busy;
     launchBtn.textContent = state.phase === 'error' ? 'RETRY' : 'PLAY';
@@ -384,6 +443,30 @@ export function mountPlayerShell(
     const bytes = new Uint8Array(await file.arrayBuffer());
     await bootWithScenarioBytes(bytes, validation.sanitizedName, validation.sanitizedName);
   }
+
+  async function returnToLandingPage(): Promise<void> {
+    if (!activeModule && state.phase === 'idle') {
+      return;
+    }
+    if (document.pointerLockElement === canvasEl) {
+      document.exitPointerLock();
+    }
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => undefined);
+    }
+    if (activeModule) {
+      await flushPersistentHome(activeModule).catch(() => undefined);
+    }
+    window.location.reload();
+  }
+
+  homeBtn.addEventListener('click', () => {
+    void returnToLandingPage();
+  });
+
+  gamesBtn.addEventListener('click', () => {
+    void returnToLandingPage();
+  });
 
   launchBtn.addEventListener('click', () => {
     audioContext ??= createUnlockedAudioContext();

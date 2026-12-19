@@ -1,0 +1,100 @@
+--- a/Source_Files/Misc/preferences.cpp
++++ b/Source_Files/Misc/preferences.cpp
+@@ -1276,6 +1276,10 @@
+ 	table->dual_add(size_w, d);
+ 		
+ 	w_toggle *fullscreen_w = new w_toggle(!graphics_preferences->screen_mode.fullscreen);
++#ifdef __EMSCRIPTEN__
++	fullscreen_w->set_selection(1);
++	fullscreen_w->set_enabled(false);
++#endif
+ 	table->dual_add(fullscreen_w->label("Windowed Mode"), d);
+ 	table->dual_add(fullscreen_w, d);
+ 
+@@ -1422,6 +1426,9 @@
+ 	    bool changed = false;
+ 	    
+ 	    bool fullscreen = fullscreen_w->get_selection() == 0;
++#ifdef __EMSCRIPTEN__
++	    fullscreen = false;
++#endif
+ 	    if (fullscreen != graphics_preferences->screen_mode.fullscreen) {
+ 		    graphics_preferences->screen_mode.fullscreen = fullscreen;
+ 		    changed = true;
+@@ -4131,6 +4138,6 @@
+ 	preferences->screen_mode.gamma_level= DEFAULT_GAMMA_LEVEL;
+ 
+ #ifdef __EMSCRIPTEN__
+-	preferences->screen_mode.width = 960;
+-	preferences->screen_mode.height = 600;
++	preferences->screen_mode.width = 1280;
++	preferences->screen_mode.height = 720;
+ 	preferences->screen_mode.auto_resolution = false;
+@@ -4244,6 +4251,9 @@
+ 	preferences->Crosshairs.Color = rgb_white;
+ 	preferences->Crosshairs.Opacity = 0.5;
+ 	preferences->Crosshairs.PreCalced = false;
++#ifdef __EMSCRIPTEN__
++	preferences->crosshairs_active = true;
++#endif
+ 
+ 	preferences->solo_profile = _solo_profile_aleph_one;
+ }
+@@ -4257,7 +4267,11 @@
+ 	preferences->shell_key_bindings = default_shell_key_bindings;
+ 	preferences->hotkey_bindings = default_hotkey_bindings;
+ 	
++#ifdef __EMSCRIPTEN__
++	preferences->modifiers = _inputmod_use_button_sounds | _inputmod_dont_auto_recenter;
++#else
+ 	preferences->modifiers = _inputmod_use_button_sounds;
++#endif
+ 
+ 	preferences->sens_horizontal = FIXED_ONE / 4;
+ 	preferences->sens_vertical = FIXED_ONE / 4;
+@@ -4639,6 +4653,9 @@
+ 	root.read_attr("scmode_highres", graphics_preferences->screen_mode.high_resolution);
+ 	root.read_attr("scmode_draw_every_other_line", graphics_preferences->screen_mode.draw_every_other_line);
+ 	root.read_attr("scmode_fullscreen", graphics_preferences->screen_mode.fullscreen);
++#ifdef __EMSCRIPTEN__
++	graphics_preferences->screen_mode.fullscreen = false;
++#endif
+ 	
+ 	root.read_attr("scmode_fix_h_not_v", graphics_preferences->screen_mode.fix_h_not_v);
+ 	root.read_attr("scmode_bitdepth", graphics_preferences->screen_mode.bit_depth);
+--- a/Source_Files/RenderOther/screen.cpp
++++ b/Source_Files/RenderOther/screen.cpp
+@@ -213,6 +213,14 @@
+ 		world_view->tunnel_vision_active = false;
+ 		
+ 		m_modes.clear();
++#ifdef __EMSCRIPTEN__
++		m_modes.push_back(std::pair<int, int>(1600, 900));
++		m_modes.push_back(std::pair<int, int>(1280, 720));
++		m_modes.push_back(std::pair<int, int>(1200, 900));
++		m_modes.push_back(std::pair<int, int>(960, 600));
++		m_modes.push_back(std::pair<int, int>(800, 600));
++		m_modes.push_back(std::pair<int, int>(640, 480));
++#else
+ 		SDL_DisplayMode desktop;
+ 		if (SDL_GetDesktopDisplayMode(0, &desktop) == 0)
+ 		{
+@@ -249,6 +257,7 @@
+ 				}
+ 			}
+ 		}
++#endif
+ 
+ 		// insert custom mode if it's in the prefs
+ 		if (graphics_preferences->screen_mode.width <= m_modes[0].first && graphics_preferences->screen_mode.height <= m_modes[0].second)
+@@ -1209,6 +1218,10 @@
+ 
+ void toggle_fullscreen(bool fs)
+ {
++#ifdef __EMSCRIPTEN__
++	(void)fs;
++	return;
++#endif
+ 	if (fs != screen_mode.fullscreen) {
+ 		screen_mode.fullscreen = fs;
+ 		if (in_game)
