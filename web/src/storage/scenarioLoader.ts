@@ -1,0 +1,168 @@
+import { unzip } from 'fflate';
+import type { EmscriptenFs } from '../engine/wasmRuntime';
+import type { ScenarioCacheStore } from './assetCache';
+
+export const CLASSIC_MARATHON_CACHE_KEY = 'classic-marathon-20260930';
+export const CLASSIC_MARATHON_ARCHIVE_URL = '/scenarios/Marathon-Data.zip';
+export const SCENARIO_VFS_DIR = '/scenario';
+
+export interface ExtractScenarioResult {
+  readonly fileCount: number;
+  readonly rootDir: string;
+}
+
+function normalizeArchivePath(rawPath: string): string | null {
+  const normalized = rawPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (normalized.length === 0 || normalized.endsWith('/')) {
+    return null;
+  }
+  const segments = normalized.split('/');
+  if (segments.some((part) => part === '' || part === '.' || part === '..')) {
+    return null;
+  }
+  return segments.join('/');
+}
+
+export function detectCommonRootPrefix(paths: readonly string[]): string {
+  if (paths.length === 0) {
+    return '';
+  }
+
+  let sharedRoot: string | null = null;
+  for (const entryPath of paths) {
+    const slashIndex = entryPath.indexOf('/');
+    if (slashIndex <= 0) {
+      return '';
+    }
+    const rootSegment = entryPath.slice(0, slashIndex + 1);
+    if (sharedRoot === null) {
+      sharedRoot = rootSegment;
+    } else if (sharedRoot !== rootSegment) {
+      return '';
+    }
+  }
+
+  return sharedRoot ?? '';
+}
+
+function unzipAsync(archiveBytes: Uint8Array): Promise<Record<string, Uint8Array>> {
+  return new Promise((resolve, reject) => {
+    unzip(archiveBytes, (err, files) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      resolve(files);
+    });
+  });
+}
+
+export async function mountScenarioArchiveIntoVfs(
+  fs: EmscriptenFs,
+  archiveBytes: Uint8Array,
+  targetDir: string = SCENARIO_VFS_DIR,
+): Promise<ExtractScenarioResult> {
+  const cleanTarget = targetDir.replace(/\/+$/, '');
+  const rawEntries = await unzipAsync(archiveBytes);
+
+  const normalizedEntries: Array<{ path: string; data: Uint8Array }> = [];
+  for (const [rawPath, data] of Object.entries(rawEntries)) {
+    const safePath = normalizeArchivePath(rawPath);
+    if (safePath !== null) {
+      normalizedEntries.push({ path: safePath, data });
+    }
+  }
+
+  if (normalizedEntries.length === 0) {
+    throw new Error('Scenario archive contains no readable files.');
+  }
+
+  const commonPrefix = detectCommonRootPrefix(
+    normalizedEntries.map((entry) => entry.path),
+  );
+
+  fs.mkdirTree(cleanTarget);
+
+  for (const entry of normalizedEntries) {
+    const relativePath = commonPrefix
+      ? entry.path.slice(commonPrefix.length)
+      : entry.path;
+    const fullPath = `${cleanTarget}/${relativePath}`;
+    const lastSlash = fullPath.lastIndexOf('/');
+    if (lastSlash > 0) {
+      fs.mkdirTree(fullPath.slice(0, lastSlash));
+    }
+    fs.writeFile(fullPath, entry.data);
+  }
+
+  return {
+    fileCount: normalizedEntries.length,
+    rootDir: cleanTarget,
+  };
+}
+
+export async function loadClassicScenarioBytes(
+  cache: ScenarioCacheStore,
+  onProgress?: (loadedBytes: number, totalBytes: number) => void,
+  archiveUrl: string = CLASSIC_MARATHON_ARCHIVE_URL,
+): Promise<Uint8Array> {
+  const cached = await cache.get(CLASSIC_MARATHON_CACHE_KEY).catch(() => null);
+  if (cached && cached.payload.byteLength > 0) {
+    onProgress?.(cached.payload.byteLength, cached.payload.byteLength);
+    return new Uint8Array(cached.payload);
+  }
+
+  const response = await fetch(archiveUrl);
+  if (!response.ok) {
+    throw new Error(
+      `Unable to load Marathon game data (HTTP ${String(response.status)}).`,
+    );
+  }
+
+  const totalBytes = Number(response.headers.get('content-length') ?? '0');
+  if (!response.body) {
+    const buffer = await response.arrayBuffer();
+    onProgress?.(buffer.byteLength, buffer.byteLength);
+    await cache
+      .put({
+        key: CLASSIC_MARATHON_CACHE_KEY,
+        filename: 'Marathon-Data.zip',
+        updatedAt: Date.now(),
+        payload: buffer,
+      })
+      .catch(() => undefined);
+    return new Uint8Array(buffer);
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loadedBytes = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    chunks.push(value);
+    loadedBytes += value.byteLength;
+    onProgress?.(loadedBytes, totalBytes > 0 ? totalBytes : loadedBytes);
+  }
+
+  const merged = new Uint8Array(loadedBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  await cache
+    .put({
+      key: CLASSIC_MARATHON_CACHE_KEY,
+      filename: 'Marathon-Data.zip',
+      updatedAt: Date.now(),
+      payload: merged.buffer,
+    })
+    .catch(() => undefined);
+
+  return merged;
+}

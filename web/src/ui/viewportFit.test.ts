@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { computeFittedViewport } from './viewportFit';
+
+describe('computeFittedViewport', () => {
+  it('fills height and letterboxes width for a 4:3 menu on a 16:9 widescreen monitor', () => {
+    expect(computeFittedViewport(1920, 1042, 640, 480)).toEqual({
+      width: 1389,
+      height: 1042,
+    });
+  });
+
+  it('fills width and letterboxes height for a 16:10 game on a tall portrait viewport', () => {
+    expect(computeFittedViewport(1004, 1260, 960, 600)).toEqual({
+      width: 1004,
+      height: 627,
+    });
+  });
+
+  it('fills a 16:9 monitor cleanly for 960x600 gameplay', () => {
+    expect(computeFittedViewport(1920, 1042, 960, 600)).toEqual({
+      width: 1667,
+      height: 1042,
+    });
+  });
+
+  it('applies breathing padding in windowed mode while preserving aspect ratio', () => {
+    expect(computeFittedViewport(1920, 1042, 960, 600, 28)).toEqual({
+      width: 1577,
+      height: 986,
+    });
+  });
+});

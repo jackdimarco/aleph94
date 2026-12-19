@@ -1,13 +1,14 @@
 {
-  "name": "marathon94",
+  "name": "aleph94",
   "version": "0.1.0",
   "private": true,
-  "description": "WebAssembly browser port of Bungie's 1994 Marathon built on a lean Aleph One engine",
+  "description": "Play Bungie's 1994 Classic Marathon in the browser, powered by a lean Aleph One WebAssembly engine",
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
     "verify": "node scripts/verify.mjs",
-    "engine:build": "docker build -t marathon94-engine engine && docker run --rm -v ./:/workspace marathon94-engine"
+    "scenario:fetch": "node scripts/fetch-scenario.mjs",
+    "engine:build": "docker build -t aleph94-engine engine && docker run --rm -v ./:/workspace aleph94-engine"
   }
 }
