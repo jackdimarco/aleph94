@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.local
+.env
+.env.*
+
+# Compiled WASM build artifacts and downloaded game data
+engine/build/
+web/public/wasm/
+web/public/scenarios/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
