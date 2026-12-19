@@ -9,12 +9,21 @@ export interface EmscriptenFs {
 export interface AlephOneModule {
   readonly FS: EmscriptenFs;
   readonly IDBFS: unknown;
+  readonly SDL2?: {
+    readonly audioContext?: AudioContext;
+  };
   callMain(args?: string[]): number;
+  _aleph94_wants_pointer_lock?: () => number;
+  _aleph94_set_pointer_locked?: (locked: number) => void;
+  _aleph94_request_pause_prompt?: () => void;
 }
 
 export interface AlephOneModuleConfig {
   readonly canvas: HTMLCanvasElement;
   readonly locateFile: (path: string) => string;
+  readonly SDL2?: {
+    readonly audioContext: AudioContext;
+  };
   readonly print?: (line: string) => void;
   readonly printErr?: (line: string) => void;
 }
@@ -35,6 +44,30 @@ function toError(err: unknown, fallback: string): Error {
     return new Error(err);
   }
   return new Error(fallback);
+}
+
+export function createUnlockedAudioContext(): AudioContext | null {
+  if (typeof AudioContext === 'undefined') {
+    return null;
+  }
+  try {
+    const context = new AudioContext();
+    if (context.state === 'suspended') {
+      void context.resume().catch(() => undefined);
+    }
+    return context;
+  } catch {
+    return null;
+  }
+}
+
+export function resumeAudioContext(
+  context: Pick<AudioContext, 'state' | 'resume'> | null | undefined,
+): void {
+  if (!context || context.state === 'running') {
+    return;
+  }
+  void context.resume().catch(() => undefined);
 }
 
 export async function mountPersistentHome(module: AlephOneModule): Promise<void> {
@@ -114,6 +147,7 @@ export async function loadAlephOneModule(
   canvas: HTMLCanvasElement,
   options?: {
     readonly baseUrl?: string;
+    readonly audioContext?: AudioContext | null;
     readonly onLog?: (line: string) => void;
     readonly onErrorLog?: (line: string) => void;
   },
@@ -124,6 +158,7 @@ export async function loadAlephOneModule(
   const config: AlephOneModuleConfig = {
     canvas,
     locateFile: (file: string) => `${baseUrl}/${file}`,
+    ...(options?.audioContext ? { SDL2: { audioContext: options.audioContext } } : {}),
     ...(options?.onLog ? { print: options.onLog } : {}),
     ...(options?.onErrorLog ? { printErr: options.onErrorLog } : {}),
   };

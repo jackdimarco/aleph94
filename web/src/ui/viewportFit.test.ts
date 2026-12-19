@@ -24,9 +24,20 @@ describe('computeFittedViewport', () => {
   });
 
   it('applies breathing padding in windowed mode while preserving aspect ratio', () => {
-    expect(computeFittedViewport(1920, 1042, 960, 600, 28)).toEqual({
-      width: 1577,
-      height: 986,
+    expect(computeFittedViewport(1920, 1042, 960, 600, 57)).toEqual({
+      width: 1484,
+      height: 928,
+    });
+  });
+
+  it('caps large displays at maxHeight while scaling down smoothly on smaller viewports', () => {
+    expect(computeFittedViewport(2560, 1300, 960, 600, 72, 1000)).toEqual({
+      width: 1600,
+      height: 1000,
+    });
+    expect(computeFittedViewport(1024, 620, 960, 600, 34, 1000)).toEqual({
+      width: 883,
+      height: 552,
     });
   });
 });

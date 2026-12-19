@@ -5,6 +5,7 @@ import {
   flushPersistentHome,
   hasEmbeddedDefaultTheme,
   mountPersistentHome,
+  resumeAudioContext,
   type AlephOneModule,
   type EmscriptenFs,
 } from './wasmRuntime';
@@ -83,5 +84,15 @@ describe('wasmRuntime persistence and theme checks', () => {
       analyzePath: vi.fn(() => ({ exists: false })),
     });
     expect(hasEmbeddedDefaultTheme(withoutTheme.module)).toBe(false);
+  });
+
+  it('resumes suspended audio contexts without touching already running ones', () => {
+    const resumeSuspended = vi.fn(() => Promise.resolve());
+    resumeAudioContext({ state: 'suspended', resume: resumeSuspended });
+    expect(resumeSuspended).toHaveBeenCalledTimes(1);
+
+    const resumeRunning = vi.fn(() => Promise.resolve());
+    resumeAudioContext({ state: 'running', resume: resumeRunning });
+    expect(resumeRunning).not.toHaveBeenCalled();
   });
 });

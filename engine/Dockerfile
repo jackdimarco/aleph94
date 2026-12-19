@@ -44,6 +44,9 @@ RUN set -eux; \
 
 RUN set -eux; \
     cd /tmp; \
+    export EM_PKG_CONFIG_PATH="${EM_SYSROOT}/lib/pkgconfig"; \
+    export PKG_CONFIG_LIBDIR="${EM_SYSROOT}/lib/pkgconfig"; \
+    export PKG_CONFIG_PATH="${EM_SYSROOT}/lib/pkgconfig"; \
     curl -fsSL https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.xz -o libogg.tar.xz; \
     tar -xJf libogg.tar.xz; \
     emcmake cmake -S libogg-1.3.5 -B libogg-build \
@@ -59,15 +62,53 @@ RUN set -eux; \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX="${EM_SYSROOT}" \
       -DCMAKE_PREFIX_PATH="${EM_SYSROOT}" \
+      -DCMAKE_FIND_ROOT_PATH="${EM_SYSROOT}" \
+      -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
+      -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
+      -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
       -DBUILD_SHARED_LIBS=OFF; \
     cmake --build libvorbis-build -j"$(nproc)"; \
     cmake --install libvorbis-build; \
+    curl -fsSL https://downloads.xiph.org/releases/flac/flac-1.4.3.tar.xz -o flac.tar.xz; \
+    tar -xJf flac.tar.xz; \
+    emcmake cmake -S flac-1.4.3 -B flac-build \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX="${EM_SYSROOT}" \
+      -DCMAKE_PREFIX_PATH="${EM_SYSROOT}" \
+      -DCMAKE_FIND_ROOT_PATH="${EM_SYSROOT}" \
+      -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
+      -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
+      -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
+      -DBUILD_SHARED_LIBS=OFF \
+      -DBUILD_PROGRAMS=OFF \
+      -DBUILD_EXAMPLES=OFF \
+      -DBUILD_TESTING=OFF \
+      -DBUILD_DOCS=OFF \
+      -DINSTALL_MANPAGES=OFF \
+      -DWITH_ASM=OFF \
+      -DBUILD_CXXLIBS=OFF; \
+    cmake --build flac-build -j"$(nproc)"; \
+    cmake --install flac-build; \
+    curl -fsSL https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz -o opus.tar.gz; \
+    tar -xzf opus.tar.gz; \
+    emcmake cmake -S opus-1.5.2 -B opus-build \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX="${EM_SYSROOT}" \
+      -DBUILD_SHARED_LIBS=OFF \
+      -DOPUS_BUILD_TESTING=OFF \
+      -DOPUS_BUILD_PROGRAMS=OFF; \
+    cmake --build opus-build -j"$(nproc)"; \
+    cmake --install opus-build; \
     curl -fsSL https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz -o libsndfile.tar.xz; \
     tar -xJf libsndfile.tar.xz; \
     emcmake cmake -S libsndfile-1.2.2 -B libsndfile-build \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX="${EM_SYSROOT}" \
       -DCMAKE_PREFIX_PATH="${EM_SYSROOT}" \
+      -DCMAKE_FIND_ROOT_PATH="${EM_SYSROOT}" \
+      -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
+      -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
+      -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
       -DBUILD_SHARED_LIBS=OFF \
       -DBUILD_PROGRAMS=OFF \
       -DBUILD_EXAMPLES=OFF \
@@ -76,12 +117,15 @@ RUN set -eux; \
       -DENABLE_MPEG=OFF; \
     cmake --build libsndfile-build -j"$(nproc)"; \
     cmake --install libsndfile-build; \
-    rm -rf /tmp/libogg* /tmp/libvorbis* /tmp/libsndfile*
+    emnm "${EM_SYSROOT}/lib/libsndfile.a" | grep -q "vorbis_info_init"; \
+    sed -i 's|^Libs: .*|Libs: -L${libdir} -lsndfile -lFLAC -lopus -lvorbisenc -lvorbis -logg|' "${EM_SYSROOT}/lib/pkgconfig/sndfile.pc"; \
+    rm -rf /tmp/libogg* /tmp/libvorbis* /tmp/flac* /tmp/opus* /tmp/libsndfile*
 
 RUN set -eux; \
     cd /tmp; \
     curl -fsSL https://github.com/kcat/openal-soft/archive/refs/tags/1.23.1.tar.gz -o openal-soft.tar.gz; \
     tar -xzf openal-soft.tar.gz; \
+    sed -i 's|ctx->mEventThread = std::thread{EventThread, ctx};|(void)ctx;|' openal-soft-1.23.1/al/event.cpp; \
     emcmake cmake -S openal-soft-1.23.1 -B openal-build \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX="${EM_SYSROOT}" \
@@ -114,6 +158,7 @@ RUN set -eux; \
       -DALSOFT_CPUEXT_NEON=OFF; \
     cmake --build openal-build -j"$(nproc)"; \
     cmake --install openal-build; \
+    sed -i 's|-lopenal|${libdir}/libopenal.a|' "${EM_SYSROOT}/lib/pkgconfig/openal.pc"; \
     rm -rf /tmp/openal-soft* /tmp/openal-build
 
 RUN set -eux; \

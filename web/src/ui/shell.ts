@@ -4,8 +4,10 @@ import {
 } from '../engine/stateMachine';
 import type { EngineEvent, EngineState } from '../engine/types';
 import {
+  createUnlockedAudioContext,
   flushPersistentHome,
   loadAlephOneModule,
+  resumeAudioContext,
   type AlephOneModule,
 } from '../engine/wasmRuntime';
 import {
@@ -66,6 +68,8 @@ export function mountPlayerShell(
 ): ShellController {
   let state: EngineState = createInitialEngineState();
   let activeModule: AlephOneModule | null = null;
+  let audioContext: AudioContext | null = null;
+  let pointerLocked = false;
   let controlsOpen = false;
   let dragDepth = 0;
 
@@ -76,11 +80,10 @@ export function mountPlayerShell(
       <header class="a94-bar">
         <div class="a94-brand">
           <svg class="a94-mark" viewBox="0 0 64 64" aria-hidden="true">
-            <path
-              fill="currentColor"
-              fill-rule="evenodd"
-              d="M32,4 L39,25 L60,32 L39,39 L32,60 L25,39 L4,32 L25,25 Z M32,24 L40,32 L32,40 L24,32 Z"
-            />
+            <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4.5" />
+            <circle cx="22.5" cy="26" r="5.5" fill="currentColor" />
+            <circle cx="41.5" cy="26" r="5.5" fill="currentColor" />
+            <circle cx="32" cy="42.5" r="5.5" fill="currentColor" />
           </svg>
           <span>ALEPH94</span>
         </div>
@@ -136,12 +139,23 @@ export function mountPlayerShell(
           <dl class="a94-keys">
             <div><dt>W A S D</dt><dd>Move &amp; Strafe</dd></div>
             <div><dt>Mouse</dt><dd>Look &amp; Aim</dd></div>
-            <div><dt>Left / Right Click</dt><dd>Primary / Secondary Fire</dd></div>
-            <div><dt>Tab / E</dt><dd>Action &amp; Terminals</dd></div>
-            <div><dt>Shift</dt><dd>Run</dd></div>
-            <div><dt>M</dt><dd>Map</dd></div>
-            <div><dt>Esc</dt><dd>Menu / Release Cursor</dd></div>
+            <div><dt>Left Click / Space</dt><dd>Primary Fire</dd></div>
+            <div><dt>Right Click / Shift</dt><dd>Secondary Fire</dd></div>
+            <div><dt>Left Ctrl</dt><dd>Run / Swim</dd></div>
+            <div><dt>Tab</dt><dd>Action &amp; Terminals</dd></div>
+            <div><dt>F / R / Scroll</dt><dd>Prev / Next Weapon</dd></div>
+            <div><dt>Q / E</dt><dd>Glance Left / Right</dd></div>
+            <div><dt>M (- / =)</dt><dd>Overhead Map (Zoom)</dd></div>
+            <div><dt>[ / ]</dt><dd>Inventory Left / Right</dd></div>
+            <div><dt>, / .</dt><dd>Volume Down / Up</dd></div>
+            <div><dt>F1 / F2 / F8</dt><dd>HUD Size / Crosshair</dd></div>
+            <div><dt>F11 / F12</dt><dd>Gamma Down / Up</dd></div>
+            <div><dt>Esc</dt><dd>Pause / Quit Prompt</dd></div>
+            <div><dt>P (Main Menu)</dt><dd>Preferences &amp; Rebind</dd></div>
           </dl>
+          <p class="a94-drawer-note">
+            Classic Marathon has no jump, crouch, or manual reload (weapons reload automatically when empty).
+          </p>
         </aside>
 
         <div class="a94-drop-cover" data-role="drop-cover" hidden>
@@ -180,13 +194,18 @@ export function mountPlayerShell(
 
   function syncCanvasViewport(): void {
     const stageRect = stageEl.getBoundingClientRect();
-    const paddingPx = document.fullscreenElement ? 0 : 28;
+    const isFullscreen = Boolean(document.fullscreenElement);
+    const paddingPx = isFullscreen
+      ? 0
+      : Math.max(20, Math.round(stageRect.height * 0.055));
+    const maxHeight = isFullscreen ? undefined : 1000;
     const fitted = computeFittedViewport(
       stageRect.width,
       stageRect.height,
       canvasEl.width,
       canvasEl.height,
       paddingPx,
+      maxHeight,
     );
     if (fitted.width <= 0 || fitted.height <= 0) {
       return;
@@ -202,20 +221,12 @@ export function mountPlayerShell(
   }
 
   const stageResizeObserver = new ResizeObserver(() => {
-    document.addEventListener('fullscreenchange', () => {
     syncCanvasViewport();
-  });
-
-  syncCanvasViewport();
   });
   stageResizeObserver.observe(stageEl);
 
   const canvasAttributeObserver = new MutationObserver(() => {
-    document.addEventListener('fullscreenchange', () => {
     syncCanvasViewport();
-  });
-
-  syncCanvasViewport();
   });
   canvasAttributeObserver.observe(canvasEl, {
     attributes: true,
@@ -295,7 +306,9 @@ export function mountPlayerShell(
     dispatch({ type: 'ASSETS_READY' });
 
     try {
+      audioContext ??= createUnlockedAudioContext();
       const module = await loadAlephOneModule(canvasEl, {
+        audioContext,
         onLog: (line) => {
           console.info(`[aleph94] ${line}`);
         },
@@ -325,6 +338,7 @@ export function mountPlayerShell(
     }
 
     dispatch({ type: 'LOAD_SCENARIO', scenario: CLASSIC_MARATHON_SCENARIO });
+    audioContext ??= createUnlockedAudioContext();
 
     try {
       const archiveBytes = await loadClassicScenarioBytes(
@@ -336,6 +350,7 @@ export function mountPlayerShell(
       dispatch({ type: 'ASSETS_READY' });
 
       const module = await loadAlephOneModule(canvasEl, {
+        audioContext,
         onLog: (line) => {
           console.info(`[aleph94] ${line}`);
         },
@@ -371,7 +386,52 @@ export function mountPlayerShell(
   }
 
   launchBtn.addEventListener('click', () => {
+    audioContext ??= createUnlockedAudioContext();
+    resumeAudioContext(audioContext);
     void launchClassicMarathon();
+  });
+
+  function tryAcquirePointerLock(): void {
+    if (
+      !controlsOpen &&
+      state.phase === 'running' &&
+      activeModule?._aleph94_wants_pointer_lock?.() === 1 &&
+      document.pointerLockElement !== canvasEl
+    ) {
+      void Promise.resolve(canvasEl.requestPointerLock()).catch(() => undefined);
+    }
+  }
+
+  canvasEl.addEventListener('mousedown', () => {
+    resumeAudioContext(audioContext ?? activeModule?.SDL2?.audioContext);
+    tryAcquirePointerLock();
+  });
+
+  canvasEl.addEventListener('mouseup', () => {
+    tryAcquirePointerLock();
+  });
+
+  window.addEventListener('keydown', (event) => {
+    resumeAudioContext(audioContext ?? activeModule?.SDL2?.audioContext);
+    const shouldSkipLockKey =
+      event.key === 'Escape' ||
+      event.altKey ||
+      event.metaKey ||
+      (event.ctrlKey && event.key !== 'Control');
+    if (!shouldSkipLockKey) {
+      tryAcquirePointerLock();
+    }
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    const isLocked = document.pointerLockElement === canvasEl;
+    const wasLocked = pointerLocked;
+    pointerLocked = isLocked;
+    activeModule?._aleph94_set_pointer_locked?.(isLocked ? 1 : 0);
+
+    if (wasLocked && !isLocked && state.phase === 'running') {
+      activeModule?._aleph94_request_pause_prompt?.();
+    }
   });
 
   controlsBtn.addEventListener('click', () => {

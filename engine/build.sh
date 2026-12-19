@@ -70,6 +70,8 @@ if ! emconfigure ./configure \
   --disable-opengl \
   ac_cv_exeext=.js \
   ac_cv_lib_boost_filesystem_exit=yes \
+  OPENAL_CFLAGS="-I${SYSROOT}/include -I${SYSROOT}/include/AL" \
+  OPENAL_LIBS="${SYSROOT}/lib/libopenal.a" \
   PKG_CONFIG_LIBDIR="${SYSROOT}/lib/pkgconfig" \
   PKG_CONFIG_PATH="${SYSROOT}/lib/pkgconfig"; then
   echo "=== config.log error excerpt ===" >&2
