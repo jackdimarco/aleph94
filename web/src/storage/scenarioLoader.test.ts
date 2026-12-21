@@ -65,4 +65,44 @@ describe('mountScenarioArchiveIntoVfs', () => {
     ]);
     expect(createdDirs).toContain('/scenario/Scripts');
   });
+
+  it('modernizes bundled Default Preferences.xml while preserving film_profile', async () => {
+    const defaultPrefs = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<mara_prefs version="20200803">',
+      '  <graphics scmode_hud_scale="2" ogl_flags="19073">',
+      '    <texture index="0" near_filter="0"/>',
+      '  </graphics>',
+      '  <environment film_profile="1">',
+      '    <disable_plugin path="$default$/Plugins/Enhanced HUD"/>',
+      '    <disable_plugin path="$default$/Plugins/Transparent Liquids"/>',
+      '  </environment>',
+      '</mara_prefs>',
+    ].join('\n');
+    const archive = zipSync({
+      'Marathon 2/Scripts/Default Preferences.xml': strToU8(defaultPrefs),
+    });
+
+    const files = new Map<string, Uint8Array>();
+    const fakeFs: EmscriptenFs = {
+      analyzePath: vi.fn(() => ({ exists: false })),
+      mkdirTree: vi.fn(),
+      mount: vi.fn(),
+      syncfs: vi.fn(),
+      writeFile: vi.fn((filePath: string, data: Uint8Array) => {
+        files.set(filePath, data);
+      }),
+    };
+
+    await mountScenarioArchiveIntoVfs(fakeFs, archive, '/scenarios/marathon-2');
+
+    const written = new TextDecoder().decode(
+      files.get('/scenarios/marathon-2/Scripts/Default Preferences.xml'),
+    );
+    expect(written).toContain('film_profile="1"');
+    expect(written).toContain('near_filter="1"');
+    expect(written).not.toContain('ogl_flags="19073"');
+    expect(written).not.toContain('Enhanced HUD');
+    expect(written).not.toContain('Transparent Liquids');
+  });
 });

@@ -100,8 +100,14 @@ describe('wasmRuntime persistence and theme checks', () => {
   it('migrates legacy browser preferences to modern WebGL2 and input defaults once', () => {
     const legacyXml = [
       '<mara_prefs>',
-      '  <graphics scmode_accel="0" ogl_flags="19353" anisotropy_level="0"/>',
+      '  <graphics scmode_height="600" scmode_auto_resolution="true" scmode_width="800" scmode_translucent_map="false" scmode_accel="0" ogl_flags="19073" anisotropy_level="0">',
+      '    <texture index="0" near_filter="0"/>',
+      '  </graphics>',
       '  <input device="0" modifiers="16"/>',
+      '  <environment>',
+      '    <disable_plugin path="/scenarios/classic-marathon/Plugins/Enhanced HUD"/>',
+      '    <disable_plugin path="$default$/Plugins/Transparent Liquids"/>',
+      '  </environment>',
       '</mara_prefs>',
     ].join('\n');
     const files = new Map<string, Uint8Array>([
@@ -133,15 +139,23 @@ describe('wasmRuntime persistence and theme checks', () => {
     const migrated = new TextDecoder().decode(
       files.get(`${ALEPH_HOME_DIR}/Marathon Preferences`),
     );
+    expect(migrated).toContain('scmode_width="1920"');
+    expect(migrated).toContain('scmode_height="1080"');
+    expect(migrated).toContain('scmode_auto_resolution="false"');
+    expect(migrated).toContain('scmode_translucent_map="true"');
     expect(migrated).toContain('scmode_accel="1"');
+    expect(migrated).toContain('near_filter="1"');
     expect(migrated).toContain('anisotropy_level="8"');
-    expect(migrated).toContain('modifiers="48"');
+    expect(migrated).toContain('modifiers="49"');
+    expect(migrated).not.toContain('Enhanced HUD');
+    expect(migrated).not.toContain('Transparent Liquids');
     const oglFlagsMatch = /ogl_flags="(\d+)"/.exec(migrated);
     expect(oglFlagsMatch).not.toBeNull();
     const migratedFlags = Number.parseInt(oglFlagsMatch?.[1] ?? '0', 10);
     expect(migratedFlags & 0x4000).toBe(0);
     expect(migratedFlags & 0x1000).toBe(0x1000);
     expect(migratedFlags & 0x0100).toBe(0x0100);
+    expect(migratedFlags & 0x0008).toBe(0x0008);
 
     files.set(`${ALEPH_HOME_DIR}/Marathon Preferences`, new TextEncoder().encode(legacyXml));
     expect(migrateLegacyBrowserPreferences(module.FS, storage)).toBe(false);

@@ -86,6 +86,13 @@ export function detectCommonRootPrefix(paths: readonly string[]): string {
   return sharedRoot ?? '';
 }
 
+export function modernizeScenarioDefaultPreferences(xml: string): string {
+  return xml
+    .replace(/\s*<disable_plugin\b[^>]*Plugins\/(?:Enhanced HUD|Transparent Liquids)"[^>]*\/>/g, '')
+    .replace(/\s*\bogl_flags="\d+"/g, '')
+    .replaceAll('near_filter="0"', 'near_filter="1"');
+}
+
 function unzipAsync(archiveBytes: Uint8Array): Promise<Record<string, Uint8Array>> {
   return new Promise((resolve, reject) => {
     unzip(archiveBytes, (err, files) => {
@@ -124,6 +131,9 @@ export async function mountScenarioArchiveIntoVfs(
 
   fs.mkdirTree(cleanTarget);
 
+  const decoder = new TextDecoder('utf-8');
+  const encoder = new TextEncoder();
+
   for (const entry of normalizedEntries) {
     const relativePath = commonPrefix
       ? entry.path.slice(commonPrefix.length)
@@ -133,7 +143,11 @@ export async function mountScenarioArchiveIntoVfs(
     if (lastSlash > 0) {
       fs.mkdirTree(fullPath.slice(0, lastSlash));
     }
-    fs.writeFile(fullPath, entry.data);
+    const payload =
+      relativePath.toLowerCase() === 'scripts/default preferences.xml'
+        ? encoder.encode(modernizeScenarioDefaultPreferences(decoder.decode(entry.data)))
+        : entry.data;
+    fs.writeFile(fullPath, payload);
   }
 
   return {
