@@ -44,13 +44,22 @@ ASIO_INC="${BUILD_ROOT}/asio-include"
 mkdir -p "${ASIO_INC}"
 cp -a /usr/include/asio.hpp /usr/include/asio "${ASIO_INC}/"
 
+BUILD_MODE="${BUILD_MODE:-release}"
+if [[ "${BUILD_MODE}" == "dev" ]]; then
+  OPT_FLAGS="-O2"
+  ASSERTIONS_FLAG="-sASSERTIONS=1"
+else
+  OPT_FLAGS="-O3"
+  ASSERTIONS_FLAG="-sASSERTIONS=0"
+fi
+
 EM_PORTS="-sUSE_SDL=2 -sUSE_SDL_IMAGE=2 -sUSE_SDL_TTF=2 -sUSE_ZLIB=1 -sUSE_LIBPNG=1"
 export CPP="emcc -E"
 export CXXCPP="em++ -E"
 export CPPFLAGS="-I${SYSROOT}/include -I${ASIO_INC} -DASIO_STANDALONE=1 -DASIO_DISABLE_THREADS=1"
-export CFLAGS="-O2 ${EM_PORTS}"
-export CXXFLAGS="-O2 -std=c++17 -fexceptions ${EM_PORTS}"
-export LDFLAGS="-O2 -L${SYSROOT}/lib -fexceptions ${EM_PORTS}"
+export CFLAGS="${OPT_FLAGS} ${EM_PORTS}"
+export CXXFLAGS="${OPT_FLAGS} -std=c++17 -fexceptions ${EM_PORTS}"
+export LDFLAGS="${OPT_FLAGS} -L${SYSROOT}/lib -fexceptions ${EM_PORTS}"
 
 if ! emconfigure ./configure \
   --host=wasm32-unknown-emscripten \
@@ -79,11 +88,12 @@ if ! emconfigure ./configure \
   exit 1
 fi
 
-LINK_FLAGS="${LDFLAGS} -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=2097152 -sALLOW_MEMORY_GROWTH=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES2=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=131072 -sASSERTIONS=1 -sFORCE_FILESYSTEM=1 -sINVOKE_RUN=0 -sMODULARIZE=1 -sEXPORT_NAME=createAlephOneModule -sEXPORTED_RUNTIME_METHODS=[\"FS\",\"IDBFS\",\"callMain\"] -lidbfs.js -sSDL2_IMAGE_FORMATS=[\"png\",\"bmp\",\"jpg\"] --embed-file ${PKGDATA_DIR}@/usr/local/share/AlephOne"
+LINK_FLAGS="${LDFLAGS} -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=2097152 -sALLOW_MEMORY_GROWTH=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES2=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=131072 ${ASSERTIONS_FLAG} -sFORCE_FILESYSTEM=1 -sINVOKE_RUN=0 -sMODULARIZE=1 -sEXPORT_NAME=createAlephOneModule -sEXPORTED_RUNTIME_METHODS=[\"FS\",\"IDBFS\",\"callMain\"] -lidbfs.js -sSDL2_IMAGE_FORMATS=[\"png\",\"bmp\",\"jpg\"] --embed-file ${PKGDATA_DIR}@/usr/local/share/AlephOne"
 
 emmake make -j"$(nproc)" LDFLAGS="${LINK_FLAGS}"
 
 cp -f "${SRC_DIR}/Source_Files/alephone.js" "${OUT_DIR}/alephone.js"
 cp -f "${SRC_DIR}/Source_Files/alephone.wasm" "${OUT_DIR}/alephone.wasm"
 
-echo "Built WASM engine artifacts in ${OUT_DIR}"
+echo "Built WASM engine artifacts (${BUILD_MODE}) in ${OUT_DIR}:"
+ls -lh "${OUT_DIR}/alephone.js" "${OUT_DIR}/alephone.wasm"

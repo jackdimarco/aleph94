@@ -21,6 +21,7 @@ import {
   SCENARIO_VFS_DIR,
   TRILOGY_SCENARIOS,
 } from '../storage/scenarioLoader';
+import { isTouchOnlyDevice } from './deviceSupport';
 import { computeFittedViewport } from './viewportFit';
 
 export interface ShellController {
@@ -85,6 +86,7 @@ export function mountPlayerShell(
   let aimPromptTimer: number | null = null;
   let controlsOpen = false;
   let dragDepth = 0;
+  const touchOnly = isTouchOnlyDevice();
 
   lockDocumentTitle(APP_TITLE);
 
@@ -109,7 +111,7 @@ export function mountPlayerShell(
         <nav class="a94-nav" aria-label="Player actions">
           <button type="button" class="a94-link" data-action="games" hidden>Games</button>
           <button type="button" class="a94-link" data-action="controls">Controls</button>
-          <label class="a94-link">
+          <label class="a94-link" data-role="load-scenario-trigger">
             Load Scenario
             <input type="file" accept=".zip" hidden data-role="file-input" />
           </label>
@@ -124,11 +126,17 @@ export function mountPlayerShell(
           width="640"
           height="480"
           tabindex="0"
-          aria-label="Classic Marathon game screen"
+          aria-label="Marathon Trilogy game screen"
         ></canvas>
 
         <section class="a94-launch" data-role="launch-overlay">
           <div class="a94-launch-inner">
+            <div class="a94-touch-notice" data-role="touch-notice" role="note" hidden>
+              <p class="a94-touch-title">DESKTOP BROWSER REQUIRED</p>
+              <p class="a94-touch-copy">
+                Aleph94 runs the original 1994-1996 Marathon Trilogy in WebAssembly with Pointer Lock mouselook. Open aleph94.com on a desktop or laptop browser to play.
+              </p>
+            </div>
             <div class="a94-trilogy" role="list" aria-label="Marathon trilogy">
               <article class="a94-game a94-game-m1" data-scenario-row="classic-marathon" role="listitem">
                 <div class="a94-game-row">
@@ -283,6 +291,12 @@ export function mountPlayerShell(
   const homeBtn = requireElement(container, '[data-action="home"]', HTMLButtonElement);
   const gamesBtn = requireElement(container, '[data-action="games"]', HTMLButtonElement);
   const launchOverlayEl = requireElement(container, '[data-role="launch-overlay"]', HTMLElement);
+  const touchNoticeEl = requireElement(container, '[data-role="touch-notice"]', HTMLElement);
+  const loadScenarioTriggerEl = requireElement(
+    container,
+    '[data-role="load-scenario-trigger"]',
+    HTMLElement,
+  );
   const errorTextEl = requireElement(container, '[data-role="error-text"]', HTMLElement);
 
   const rowControls = new Map<
@@ -391,6 +405,9 @@ export function mountPlayerShell(
 
     launchOverlayEl.hidden = running;
     gamesBtn.hidden = !running;
+    touchNoticeEl.hidden = !touchOnly;
+    loadScenarioTriggerEl.hidden = touchOnly;
+    fullscreenBtn.hidden = touchOnly;
 
     const progressPct =
       state.phase === 'loading-assets'
@@ -412,10 +429,13 @@ export function mountPlayerShell(
 
     for (const [scenarioId, controls] of rowControls) {
       const isSelected = activeLaunchId === scenarioId;
-      controls.button.disabled = busy;
+      controls.button.disabled = busy || touchOnly;
       controls.button.hidden = busy && isSelected;
-      controls.buttonLabel.textContent =
-        state.phase === 'error' && isSelected ? 'RETRY' : 'PLAY';
+      controls.buttonLabel.textContent = touchOnly
+        ? 'DESKTOP'
+        : state.phase === 'error' && isSelected
+          ? 'RETRY'
+          : 'PLAY';
       controls.progress.hidden = !(busy && isSelected);
       if (busy && isSelected) {
         controls.fill.style.width = `${String(progressPct)}%`;
@@ -597,6 +617,9 @@ export function mountPlayerShell(
 
   for (const [scenarioId, controls] of rowControls) {
     controls.button.addEventListener('click', () => {
+      if (touchOnly) {
+        return;
+      }
       audioContext ??= createUnlockedAudioContext();
       resumeAudioContext(audioContext);
       void launchBuiltinScenario(scenarioId);
