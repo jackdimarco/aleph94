@@ -110,9 +110,8 @@ export function mountPlayerShell(
         ></canvas>
 
         <section class="a94-launch" data-role="launch-overlay">
-          <div class="a94-launch-stage">
-            <div class="a94-launch-inner">
-              <div class="a94-trilogy" role="list" aria-label="Marathon trilogy">
+          <div class="a94-launch-inner">
+            <div class="a94-trilogy" role="list" aria-label="Marathon trilogy">
               <article class="a94-game a94-game-m1" data-scenario-row="classic-marathon" role="listitem">
                 <div class="a94-game-row">
                   <div class="a94-game-left">
@@ -213,12 +212,7 @@ export function mountPlayerShell(
             </div>
 
             <p class="a94-error" data-role="error-text" hidden></p>
-            </div>
           </div>
-
-          <footer class="a94-footer">
-            <span>UNOFFICIAL BROWSER PORT POWERED BY ALEPH ONE · NOT AFFILIATED WITH BUNGIE</span>
-          </footer>
         </section>
 
         <aside class="a94-drawer" data-role="controls-drawer" hidden>
@@ -226,22 +220,24 @@ export function mountPlayerShell(
             <span>CONTROLS</span>
             <button type="button" class="a94-link" data-action="close-controls">Close</button>
           </div>
+          <dl class="a94-keys a94-keys-featured">
+            <div><dt>Tab</dt><dd>Doors, Switches &amp; Terminals</dd></div>
+            <div><dt>M (- / =)</dt><dd>Overlay Map (Zoom)</dd></div>
+            <div><dt>Esc</dt><dd>Pause / Quit Prompt</dd></div>
+          </dl>
           <dl class="a94-keys">
-            <div><dt>W A S D</dt><dd>Move &amp; Strafe</dd></div>
+            <div><dt>W A S D</dt><dd>Move &amp; Strafe (Always Run)</dd></div>
             <div><dt>Mouse</dt><dd>Look &amp; Aim</dd></div>
             <div><dt>Left Click / Space</dt><dd>Primary Fire</dd></div>
             <div><dt>Right Click / Shift</dt><dd>Secondary Fire</dd></div>
-            <div><dt>Left Ctrl</dt><dd>Run / Swim</dd></div>
-            <div><dt>Tab</dt><dd>Action &amp; Terminals</dd></div>
+            <div><dt>Left Ctrl</dt><dd>Hold to Walk / Swim</dd></div>
             <div><dt>F / R / Scroll</dt><dd>Prev / Next Weapon</dd></div>
             <div><dt>Q / E</dt><dd>Glance Left / Right</dd></div>
-            <div><dt>M (- / =)</dt><dd>Overhead Map (Zoom)</dd></div>
+            <div><dt>V</dt><dd>Recenter View</dd></div>
             <div><dt>[ / ]</dt><dd>Inventory Left / Right</dd></div>
             <div><dt>, / .</dt><dd>Volume Down / Up</dd></div>
-            <div><dt>F1 / F2 / F8</dt><dd>HUD Size / Crosshair</dd></div>
-            <div><dt>F11 / F12</dt><dd>Gamma Down / Up</dd></div>
-            <div><dt>Esc</dt><dd>Pause / Quit Prompt</dd></div>
-            <div><dt>P (Main Menu)</dt><dd>Preferences &amp; Rebind</dd></div>
+            <div><dt>F8 / /</dt><dd>Crosshair / FPS Counter</dd></div>
+            <div><dt>P (Main Menu)</dt><dd>Preferences, Gamma &amp; Rebind</dd></div>
           </dl>
           <p class="a94-drawer-note">
             The Marathon trilogy has no jump, crouch, or manual reload (weapons reload automatically when empty).
@@ -252,6 +248,10 @@ export function mountPlayerShell(
           <span>DROP SCENARIO .ZIP TO PLAY</span>
         </div>
       </main>
+
+      <footer class="a94-footer">
+        <span>UNOFFICIAL BROWSER PORT POWERED BY ALEPH ONE · NOT AFFILIATED WITH BUNGIE</span>
+      </footer>
     </div>
   `;
 
@@ -309,18 +309,12 @@ export function mountPlayerShell(
   function syncCanvasViewport(): void {
     const stageWidth = stageEl.clientWidth;
     const stageHeight = stageEl.clientHeight;
-    const isFullscreen = Boolean(document.fullscreenElement);
-    const paddingPx = isFullscreen
-      ? 0
-      : Math.max(16, Math.round(stageHeight * 0.032));
-    const maxHeight = isFullscreen ? undefined : 1080;
     const fitted = computeFittedViewport(
       stageWidth,
       stageHeight,
       canvasEl.width,
       canvasEl.height,
-      paddingPx,
-      maxHeight,
+      0,
     );
     if (fitted.width <= 0 || fitted.height <= 0) {
       return;

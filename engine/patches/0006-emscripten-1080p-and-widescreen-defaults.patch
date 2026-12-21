@@ -1,0 +1,43 @@
+--- a/Source_Files/Misc/preferences.cpp
++++ b/Source_Files/Misc/preferences.cpp
+@@ -4134,8 +4134,8 @@
+ 	preferences->screen_mode.gamma_level= DEFAULT_GAMMA_LEVEL;
+ 
+ #ifdef __EMSCRIPTEN__
+-	preferences->screen_mode.width = 1280;
+-	preferences->screen_mode.height = 720;
++	preferences->screen_mode.width = 1920;
++	preferences->screen_mode.height = 1080;
+ 	preferences->screen_mode.auto_resolution = false;
+ 	preferences->screen_mode.high_dpi = false;
+ #else
+@@ -4150,7 +4150,11 @@
+ 	preferences->screen_mode.hud = true;
+ 	preferences->screen_mode.hud_scale_level = 0;
+ 	preferences->screen_mode.term_scale_level = 2;
++#ifdef __EMSCRIPTEN__
++	preferences->screen_mode.translucent_map = true;
++#else
+ 	preferences->screen_mode.translucent_map = false;
++#endif
+ #ifdef __EMSCRIPTEN__
+ 	preferences->screen_mode.acceleration = _opengl_acceleration;
+ 	preferences->screen_mode.high_resolution = true;
+@@ -4268,7 +4272,7 @@
+ 	preferences->hotkey_bindings = default_hotkey_bindings;
+ 	
+ #ifdef __EMSCRIPTEN__
+-	preferences->modifiers = _inputmod_use_button_sounds | _inputmod_dont_auto_recenter;
++	preferences->modifiers = _inputmod_use_button_sounds | _inputmod_dont_auto_recenter | _inputmod_interchange_run_walk;
+ #else
+ 	preferences->modifiers = _inputmod_use_button_sounds;
+ #endif
+--- a/Source_Files/RenderOther/screen.cpp
++++ b/Source_Files/RenderOther/screen.cpp
+@@ -247,6 +247,7 @@
+ 		m_modes.clear();
+ #ifdef __EMSCRIPTEN__
++		m_modes.push_back(std::pair<int, int>(1920, 1080));
+ 		m_modes.push_back(std::pair<int, int>(1600, 900));
+ 		m_modes.push_back(std::pair<int, int>(1280, 720));
+ 		m_modes.push_back(std::pair<int, int>(1200, 900));
