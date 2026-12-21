@@ -1,49 +1,37 @@
 <h1>
-  <img src="web/public/favicon.svg" alt="Aleph94" width="32" height="32" align="absmiddle" />
+  <img src="web/public/favicon.svg" alt="Aleph94" width="40" height="40" align="top" />
   Aleph94
 </h1>
 
-Bungie's original Marathon trilogy in the browser, powered by Aleph One, WebAssembly, and WebGL2.
+A web port of Bungie's 1994-1996 Marathon FPS trilogy, compiled from Aleph One.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jackdimarco/aleph94/ci.yml?branch=main&label=CI)](https://github.com/jackdimarco/aleph94/actions/workflows/ci.yml) ![WebAssembly](https://img.shields.io/badge/WebAssembly-Emscripten-654FF0?logo=webassembly&logoColor=white) ![WebGL2](https://img.shields.io/badge/Renderer-WebGL2-990000?logo=webgl&logoColor=white) ![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
 
 <img src="docs/gameplay.webp" alt="Marathon running in Aleph94" width="800" />
 
-## About
+## Included Games
 
-Aleph94 brings *Marathon* (1994), *Marathon 2: Durandal* (1995), and *Marathon Infinity* (1996) to desktop browsers, with drag-and-drop `.zip` support for custom scenarios.
+- **Marathon** (1994)
+- **Marathon 2: Durandal** (1995)
+- **Marathon Infinity** (1996)
+- **Custom Scenarios** via drag-and-drop `.zip` upload
 
-Games boot into 1080p widescreen with the Enhanced HUD, overlay map, modern mouse look, and local saves stored in the browser.
+All three titles launch with modern defaults out of the box: 1080p widescreen, the Enhanced HUD, overlay map, modern mouse look, and local browser saves.
 
-## How It Works
+## Porting Notes
 
-Upstream Aleph One (`vendor/alephone`) stays pinned as a git submodule, with browser-specific patches kept separate in `engine/patches/`. A Docker build compiles the C++ engine to WebAssembly, and a TypeScript frontend (`web/`) handles asset loading, Pointer Lock, and local saves:
+- **C++ Engine & Audio:** Desktop-only subsystems (video export, voice chat, metaserver networking) are stripped during the Emscripten build, while static OpenAL-Soft and `libsndfile` handle Web Audio playback. Emscripten Asyncify adapts Aleph One's blocking main loop and screen fades so they yield cleanly without freezing the browser tab.
+- **Desktop OpenGL to WebGL2:** Aleph One's hardware renderer targets desktop OpenGL, so the build links `gl4es` to translate it to WebGL2. Post-processing shaders (gamma, blur, bloom) are adapted for WebGL2, and OpenGL 1.1 display-list font rendering is replaced with direct textured quads so on-screen text and FPS overlays never clash with the widescreen Lua HUD.
+- **Pointer Lock & Terminal Input:** First-person aiming runs on browser Pointer Lock with mouse deltas gated to active gameplay. Because windowed browsers reserve `Esc` to release Pointer Lock, engine hooks route that unlock to close an open terminal first and open the pause prompt second, bind `Backspace` to exit terminals without dropping mouse lock, and swallow held exit keys across the tick boundary so finishing a terminal with `Space` does not fire a shot. In Fullscreen on Chromium browsers, `Escape` is locked straight to the game.
+- **Asset Streaming & Saves:** The TypeScript frontend deploys as a lightweight static bundle on Cloudflare Workers, while the compiled WebAssembly binary (~16 MB, ~4 MB compressed) and trilogy archives (~25 to 30 MB each) stream from Cloudflare R2 and cache in IndexedDB after the first load. Pattern Buffer saves flush straight to IndexedDB so progress persists across reloads.
 
-```mermaid
-flowchart LR
-    Engine["Aleph One (C++) + Patches"] --> Wasm["Emscripten WASM + WebGL2"]
-    Wasm --> R2["Cloudflare R2 (WASM + Game Zips)"]
-    R2 --> Web["TypeScript UI (Cloudflare Pages)"]
-    Web <--> IDB["IndexedDB (Cache + Saves)"]
-```
+## Repository Layout
 
-### Engine and WebAssembly
+- `vendor/alephone/` - Upstream Aleph One 1.11.1 pinned as a git submodule
+- `engine/` - Docker Emscripten build toolchain and isolated browser patch queue (`engine/patches/`)
+- `web/` - TypeScript + Vite shell handling asset streaming, Pointer Lock, UI, and IndexedDB persistence
 
-Desktop-only dependencies (video export, voice chat, metaserver networking) are stripped during the Emscripten build, while static OpenAL-Soft and `libsndfile` handle Web Audio playback. Emscripten Asyncify adapts Aleph One's blocking main loop and screen fades so they yield cleanly to the browser without freezing the tab.
-
-### WebGL2 Rendering
-
-Aleph One's hardware renderer targets desktop OpenGL, so the build links `gl4es` to translate it to WebGL2. Post-processing shaders (gamma, blur, bloom) and font rendering are adapted for WebGL2, replacing OpenGL 1.1 display lists with direct textured quads so on-screen messages and FPS overlays never interfere with the widescreen Lua HUD.
-
-### Browser Input
-
-First-person aiming uses browser Pointer Lock with mouse deltas gated to active gameplay. Because browsers reserve `Esc` to exit Pointer Lock in windowed mode, engine hooks route that unlock to close open terminals on the first press and open the pause prompt on the second, bind `Backspace` to exit terminals without losing mouse lock, and suppress held terminal keys across the exit tick so finishing a terminal with `Space` does not fire a shot. In Fullscreen on Chromium browsers, `Escape` is locked so quick taps go straight to the game.
-
-### Hosting and Persistence
-
-The TypeScript UI is a small static bundle on Cloudflare Pages, while the compiled WebAssembly binary (~16 MB, ~4 MB compressed) and trilogy archives (~25 to 30 MB each) live on Cloudflare R2 and cache in IndexedDB after the first load. Pattern Buffer saves flush straight to IndexedDB so progress persists across reloads.
-
-## Running Locally
+## Building from Source
 
 Requires Node.js 24+ and Docker Desktop:
 
@@ -55,9 +43,9 @@ npm run scenario:fetch
 npm run dev
 ```
 
-Then open `http://127.0.0.1:5173`. Run `npm run verify` to typecheck, lint, test, and build the web app.
+Open `http://127.0.0.1:5173`. Run `npm run verify` to typecheck, lint, test, and build the web app.
 
-## License
+## Credits & License
 
 Engine and port code are licensed under **GPL-3.0-only**, matching Aleph One. See [LICENSE](LICENSE).
 
