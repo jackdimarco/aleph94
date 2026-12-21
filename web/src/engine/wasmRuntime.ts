@@ -2,6 +2,8 @@ export interface EmscriptenFs {
   analyzePath(path: string): { readonly exists: boolean };
   mkdirTree(path: string): void;
   mount(type: unknown, opts: Record<string, unknown>, mountpoint: string): void;
+  readdir?(path: string): string[];
+  readFile?(path: string): Uint8Array;
   syncfs(populate: boolean, callback: (err: unknown) => void): void;
   writeFile(path: string, data: Uint8Array): void;
 }
@@ -35,6 +37,87 @@ export type AlephOneModuleFactory = (
 export const ALEPH_HOME_DIR = '/home/web_user/.alephone';
 export const ALEPH_DEFAULT_THEME_XML =
   '/usr/local/share/AlephOne/Plugins/Default_Theme/Plugin.xml';
+const BROWSER_PREF_MIGRATION_KEY = 'aleph94:browser-pref-migrated-v2';
+const OGL_FLAG_LIQ_SEETHRU = 0x0100;
+const OGL_FLAG_BLUR = 0x1000;
+const OGL_FLAG_MIMIC_SW = 0x4000;
+const INPUTMOD_DONT_AUTO_RECENTER = 0x0020;
+
+function upgradePreferencesXml(content: string): string {
+  let updated = content.replaceAll('scmode_accel="0"', 'scmode_accel="1"');
+
+  updated = updated.replace(/ogl_flags="(\d+)"/g, (_match, rawValue: string) => {
+    const flags = Number.parseInt(rawValue, 10);
+    if (Number.isNaN(flags)) {
+      return `ogl_flags="${rawValue}"`;
+    }
+    const nextFlags = (flags & ~OGL_FLAG_MIMIC_SW) | OGL_FLAG_BLUR | OGL_FLAG_LIQ_SEETHRU;
+    return `ogl_flags="${String(nextFlags)}"`;
+  });
+
+  updated = updated.replace(/anisotropy_level="0(?:\.0+)?"/g, 'anisotropy_level="8"');
+
+  updated = updated.replace(
+    /(<input\b[^>]*\bmodifiers=")(\d+)(")/g,
+    (_match, prefix: string, rawValue: string, suffix: string) => {
+      const modifiers = Number.parseInt(rawValue, 10);
+      if (Number.isNaN(modifiers)) {
+        return `${prefix}${rawValue}${suffix}`;
+      }
+      return `${prefix}${String(modifiers | INPUTMOD_DONT_AUTO_RECENTER)}${suffix}`;
+    },
+  );
+
+  return updated;
+}
+
+export function migrateLegacyBrowserPreferences(
+  fs: EmscriptenFs,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage !== 'undefined'
+    ? localStorage
+    : null,
+): boolean {
+  if (!fs.readdir || !fs.readFile) {
+    return false;
+  }
+  try {
+    if (storage?.getItem(BROWSER_PREF_MIGRATION_KEY) === '1') {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+
+  let migrated = false;
+  const decoder = new TextDecoder('utf-8');
+  const encoder = new TextEncoder();
+
+  for (const entry of fs.readdir(ALEPH_HOME_DIR)) {
+    if (!entry.includes('Preferences')) {
+      continue;
+    }
+    const filePath = `${ALEPH_HOME_DIR}/${entry}`;
+    try {
+      const content = decoder.decode(fs.readFile(filePath));
+      const updated = upgradePreferencesXml(content);
+      if (updated === content) {
+        continue;
+      }
+      fs.writeFile(filePath, encoder.encode(updated));
+      migrated = true;
+    } catch {
+      continue;
+    }
+  }
+
+  try {
+    storage?.setItem(BROWSER_PREF_MIGRATION_KEY, '1');
+  } catch {
+    return migrated;
+  }
+
+  return migrated;
+}
 
 function toError(err: unknown, fallback: string): Error {
   if (err instanceof Error) {
@@ -165,5 +248,8 @@ export async function loadAlephOneModule(
 
   const module = await factory(config);
   await mountPersistentHome(module);
+  if (migrateLegacyBrowserPreferences(module.FS)) {
+    await flushPersistentHome(module).catch(() => undefined);
+  }
   return module;
 }
