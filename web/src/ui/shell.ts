@@ -109,7 +109,6 @@ export function mountPlayerShell(
           <span>ALEPH94</span>
         </button>
         <nav class="a94-nav" aria-label="Player actions">
-          <button type="button" class="a94-link" data-action="games" hidden>Games</button>
           <button type="button" class="a94-link" data-action="controls">Controls</button>
           <label class="a94-link" data-role="load-scenario-trigger">
             Load Scenario
@@ -289,7 +288,6 @@ export function mountPlayerShell(
   const stageEl = requireElement(container, '[data-role="stage"]', HTMLElement);
   const canvasEl = requireElement(container, '#canvas', HTMLCanvasElement);
   const homeBtn = requireElement(container, '[data-action="home"]', HTMLButtonElement);
-  const gamesBtn = requireElement(container, '[data-action="games"]', HTMLButtonElement);
   const launchOverlayEl = requireElement(container, '[data-role="launch-overlay"]', HTMLElement);
   const touchNoticeEl = requireElement(container, '[data-role="touch-notice"]', HTMLElement);
   const loadScenarioTriggerEl = requireElement(
@@ -404,7 +402,6 @@ export function mountPlayerShell(
     const running = state.phase === 'running' || state.phase === 'paused';
 
     launchOverlayEl.hidden = running;
-    gamesBtn.hidden = !running;
     touchNoticeEl.hidden = !touchOnly;
     loadScenarioTriggerEl.hidden = touchOnly;
     fullscreenBtn.hidden = touchOnly;
@@ -598,10 +595,6 @@ export function mountPlayerShell(
   }
 
   homeBtn.addEventListener('click', () => {
-    void returnToLandingPage();
-  });
-
-  gamesBtn.addEventListener('click', () => {
     void returnToLandingPage();
   });
 
