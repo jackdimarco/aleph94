@@ -438,6 +438,10 @@ body,
   text-align: center;
 }
 
+.a94-stage:fullscreen .a94-footer {
+  display: none;
+}
+
 .a94-drawer {
   position: absolute;
   top: 0.75rem;
