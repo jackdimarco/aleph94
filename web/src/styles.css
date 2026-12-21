@@ -504,6 +504,31 @@ body,
   color: var(--green-dim);
 }
 
+.a94-aim-pill {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.42rem 0.9rem;
+  border: 1px solid var(--green-bar-border);
+  background: rgba(0, 36, 9, 0.92);
+  color: var(--green);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  z-index: 12;
+  pointer-events: none;
+  user-select: none;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.75);
+}
+
+.a94-aim-pill[hidden] {
+  display: none;
+}
+
 .a94-drop-cover {
   position: absolute;
   inset: 0.75rem;

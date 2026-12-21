@@ -1,0 +1,208 @@
+--- a/Source_Files/RenderOther/computer_interface.h
++++ b/Source_Files/RenderOther/computer_interface.h
+@@ -107,6 +107,9 @@ void dirty_terminal_view(short player_index);
+ void abort_terminal_mode(short player_index);
+ 
+ bool player_in_terminal_mode(short player_index);
++#ifdef __EMSCRIPTEN__
++void request_emscripten_terminal_abort(void);
++#endif
+ 
+ // LP: to pack and unpack this data;
+ // these hide the unpacked data from the outside world.
+--- a/Source_Files/RenderOther/computer_interface.cpp
++++ b/Source_Files/RenderOther/computer_interface.cpp
+@@ -369,6 +369,9 @@ static struct terminal_key terminal_keys[]= {
+ 	{SDL_SCANCODE_RETURN, 0, 0, _terminal_next_state},		// return
+ 	{SDL_SCANCODE_SPACE, 0, 0, _terminal_next_state},		// space
+ 	{SDL_SCANCODE_ESCAPE, 0, 0, _any_abort_key_mask},		// escape
++#ifdef __EMSCRIPTEN__
++	{SDL_SCANCODE_BACKSPACE, 0, 0, _any_abort_key_mask},
++#endif
+ 	{AO_SCANCODE_JOYSTICK_ESCAPE, 0, 0, _any_abort_key_mask},
+ 	{AO_SCANCODE_BASE_JOYSTICK_BUTTON + SDL_CONTROLLER_BUTTON_DPAD_UP, 0, 0, _terminal_page_up},
+ 	{AO_SCANCODE_BASE_JOYSTICK_BUTTON + SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0, 0, _terminal_page_down},
+@@ -378,6 +381,14 @@ static struct terminal_key terminal_keys[]= {
+ 	{AO_SCANCODE_BASE_JOYSTICK_BUTTON + SDL_CONTROLLER_BUTTON_B, 0, 0, _any_abort_key_mask}
+ };
+ 
++#ifdef __EMSCRIPTEN__
++static bool g_emscripten_terminal_abort_requested = false;
++
++void request_emscripten_terminal_abort(void)
++{
++	g_emscripten_terminal_abort_requested = true;
++}
++#endif
+ 
+ // Emulation of MacOS functions
+ static void InsetRect(Rect *r, int dx, int dy)
+@@ -587,6 +598,9 @@ void enter_computer_interface(
+ 	terminal->maximum_line= 1; // any click or keypress will get us out.
+ 	terminal->terminal_id= text_number;
+ 	terminal->last_action_flag= -1l; /* Eat the first key */
++#ifdef __EMSCRIPTEN__
++	g_emscripten_terminal_abort_requested = false;
++#endif
+ 
+ 	/* And select the first one. */
+ 	next_terminal_group(player_index, terminal_text);
+@@ -781,6 +795,12 @@ uint32 build_terminal_action_flags(
+ 	flags= raw_flags^terminal->last_action_flag;
+ 	flags&= raw_flags;
+ 	terminal->last_action_flag= raw_flags;
++#ifdef __EMSCRIPTEN__
++	if (g_emscripten_terminal_abort_requested) {
++		g_emscripten_terminal_abort_requested = false;
++		flags |= _any_abort_key_mask;
++	}
++#endif
+ 
+ //dprintf("Flags: %x (Raw: %x Mask: %x);g", flags, raw_flags, terminal->last_action_flag);
+ 	return flags;
+@@ -804,6 +824,9 @@ void abort_terminal_mode(
+ {
+ 	struct player_terminal_data *terminal= get_player_terminal_data(player_index);
+ 	
++#ifdef __EMSCRIPTEN__
++	g_emscripten_terminal_abort_requested = false;
++#endif
+ 	if(terminal->state != _no_terminal_state)
+ 	{
+ 		terminal->state= _no_terminal_state;
+--- a/Source_Files/Misc/vbl.cpp
++++ b/Source_Files/Misc/vbl.cpp
+@@ -1244,6 +1244,42 @@ uint32 parse_keymap(void)
+       // ZZZ: let mouse code simulate keypresses
+       mouse_buttons_become_keypresses(key_map);
+       joystick_buttons_become_keypresses(key_map);
++#ifdef __EMSCRIPTEN__
++      static bool was_in_terminal_mode = false;
++      static bool suppress_after_terminal[SDL_NUM_SCANCODES] = {};
++      static constexpr SDL_Scancode kTerminalExitScancodes[] = {
++          SDL_SCANCODE_SPACE,
++          SDL_SCANCODE_TAB,
++          SDL_SCANCODE_RETURN,
++          SDL_SCANCODE_KP_ENTER,
++          SDL_SCANCODE_BACKSPACE,
++          SDL_SCANCODE_ESCAPE,
++      };
++      if (player_in_terminal_mode(local_player_index)) {
++          was_in_terminal_mode = true;
++          for (SDL_Scancode sc : kTerminalExitScancodes) {
++              suppress_after_terminal[sc] = false;
++          }
++      } else {
++          if (was_in_terminal_mode) {
++              was_in_terminal_mode = false;
++              for (SDL_Scancode sc : kTerminalExitScancodes) {
++                  if (key_map[sc]) {
++                      suppress_after_terminal[sc] = true;
++                  }
++              }
++          }
++          for (SDL_Scancode sc : kTerminalExitScancodes) {
++              if (suppress_after_terminal[sc]) {
++                  if (key_map[sc]) {
++                      key_map[sc] = 0;
++                  } else {
++                      suppress_after_terminal[sc] = false;
++                  }
++              }
++          }
++      }
++#endif
+       
+       // Parse the keymap
+ 		for (int i = 0; i < NUMBER_OF_STANDARD_KEY_DEFINITIONS; ++i)
+--- a/Source_Files/shell.cpp
++++ b/Source_Files/shell.cpp
+@@ -126,11 +126,17 @@ EMSCRIPTEN_KEEPALIVE void aleph94_request_pause_prompt(void)
+ 	if (top_dialog == nullptr &&
+ 		get_game_state() == _game_in_progress &&
+ 		player_controlling_game() &&
+ 		get_keyboard_controller_status() &&
+-		!game_is_networked &&
+-		!player_in_terminal_mode(local_player_index))
++		!game_is_networked)
+ 	{
+-		g_emscripten_pause_prompt_requested = true;
++		if (player_in_terminal_mode(local_player_index))
++		{
++			request_emscripten_terminal_abort();
++		}
++		else
++		{
++			g_emscripten_pause_prompt_requested = true;
++		}
+ 	}
+ }
+ }
+--- a/Source_Files/Misc/sdl_dialogs.cpp
++++ b/Source_Files/Misc/sdl_dialogs.cpp
+@@ -35,6 +35,9 @@
+ #include "sdl_dialogs.h"
+ #include "sdl_fonts.h"
+ #include "sdl_widgets.h"
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ 
+ #include "shape_descriptors.h"
+ #include "screen_drawing.h"
+@@ -2277,6 +2280,13 @@ void dialog::start(bool play_sound)
+ 	// Set new active dialog
+ 	parent_dialog = top_dialog;
+ 	top_dialog = this;
++#ifdef __EMSCRIPTEN__
++	EM_ASM({
++		if (document.pointerLockElement) {
++			document.exitPointerLock();
++		}
++	});
++#endif
+ 
+ 	// Clear dialog surface
+ 	SDL_FillRect(dialog_surface, NULL, get_theme_color(DIALOG_FRAME, DEFAULT_STATE, BACKGROUND_COLOR));
+--- a/Source_Files/Misc/preferences.cpp
++++ b/Source_Files/Misc/preferences.cpp
+@@ -4274,7 +4274,12 @@ static void default_input_preferences(input_preferences_data *preferences)
+ 	preferences->modifiers = _inputmod_use_button_sounds;
+ #endif
+ 
++#ifdef __EMSCRIPTEN__
++	preferences->sens_horizontal = (FIXED_ONE * 3) / 20;
++	preferences->sens_vertical = (FIXED_ONE * 3) / 20;
++#else
+ 	preferences->sens_horizontal = FIXED_ONE / 4;
+ 	preferences->sens_vertical = FIXED_ONE / 4;
++#endif
+ 	preferences->mouse_accel_type = _mouse_accel_none;
+ 	preferences->mouse_accel_scale = 1.f;
+--- a/Source_Files/Files/preprocess_map_sdl.cpp
++++ b/Source_Files/Files/preprocess_map_sdl.cpp
+@@ -37,6 +37,9 @@
+ #include "game_wad.h"
+ #include "game_errors.h"
+ #include "QuickSave.h"
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ 
+ // From shell_sdl.cpp
+ extern vector<DirectorySpecifier> data_search_path;
+@@ -132,7 +135,14 @@ bool save_game(void)
+ {
+     bool success = create_quick_save();
+     if (success)
++    {
+         screen_printf("Game saved");
++#ifdef __EMSCRIPTEN__
++        EM_ASM({
++            window.dispatchEvent(new CustomEvent('aleph94:flush'));
++        });
++#endif
++    }
+     else
+         screen_printf("Save failed");
+ 

@@ -103,7 +103,7 @@ describe('wasmRuntime persistence and theme checks', () => {
       '  <graphics scmode_height="600" scmode_auto_resolution="true" scmode_width="800" scmode_translucent_map="false" scmode_accel="0" ogl_flags="19073" anisotropy_level="0">',
       '    <texture index="0" near_filter="0"/>',
       '  </graphics>',
-      '  <input device="0" modifiers="16"/>',
+      '  <input device="0" modifiers="16" sens_horizontal="16384" sens_vertical="16384"/>',
       '  <environment>',
       '    <disable_plugin path="/scenarios/classic-marathon/Plugins/Enhanced HUD"/>',
       '    <disable_plugin path="$default$/Plugins/Transparent Liquids"/>',
@@ -147,6 +147,8 @@ describe('wasmRuntime persistence and theme checks', () => {
     expect(migrated).toContain('near_filter="1"');
     expect(migrated).toContain('anisotropy_level="8"');
     expect(migrated).toContain('modifiers="49"');
+    expect(migrated).toContain('sens_horizontal="9830"');
+    expect(migrated).toContain('sens_vertical="9830"');
     expect(migrated).not.toContain('Enhanced HUD');
     expect(migrated).not.toContain('Transparent Liquids');
     const oglFlagsMatch = /ogl_flags="(\d+)"/.exec(migrated);
