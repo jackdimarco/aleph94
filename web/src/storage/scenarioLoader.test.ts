@@ -4,7 +4,18 @@ import type { EmscriptenFs } from '../engine/wasmRuntime';
 import {
   detectCommonRootPrefix,
   mountScenarioArchiveIntoVfs,
+  TRILOGY_SCENARIOS,
 } from './scenarioLoader';
+
+describe('TRILOGY_SCENARIOS', () => {
+  it('assigns distinct cache keys, archive paths, and VFS mount points per game', () => {
+    const specs = Object.values(TRILOGY_SCENARIOS);
+    expect(specs).toHaveLength(3);
+    expect(new Set(specs.map((s) => s.cacheKey)).size).toBe(3);
+    expect(new Set(specs.map((s) => s.archiveUrl)).size).toBe(3);
+    expect(new Set(specs.map((s) => s.vfsDir)).size).toBe(3);
+  });
+});
 
 describe('detectCommonRootPrefix', () => {
   it('returns the shared top-level directory when all files live inside one folder', () => {

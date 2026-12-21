@@ -1,10 +1,51 @@
 import { unzip } from 'fflate';
+import type { BuiltinScenarioId } from '../engine/types';
 import type { EmscriptenFs } from '../engine/wasmRuntime';
 import type { ScenarioCacheStore } from './assetCache';
 
-export const CLASSIC_MARATHON_CACHE_KEY = 'classic-marathon-20260930';
-export const CLASSIC_MARATHON_ARCHIVE_URL = '/scenarios/Marathon-Data.zip';
-export const SCENARIO_VFS_DIR = '/scenario';
+export const SCENARIO_VFS_DIR = '/scenarios/custom-drop';
+
+export interface BuiltinScenarioSpec {
+  readonly id: BuiltinScenarioId;
+  readonly title: string;
+  readonly year: string;
+  readonly cacheKey: string;
+  readonly archiveName: string;
+  readonly archiveUrl: string;
+  readonly vfsDir: string;
+}
+
+export const TRILOGY_SCENARIOS: Readonly<
+  Record<BuiltinScenarioId, BuiltinScenarioSpec>
+> = {
+  'classic-marathon': {
+    id: 'classic-marathon',
+    title: 'MARATHON',
+    year: '1994',
+    cacheKey: 'classic-marathon-20260930',
+    archiveName: 'Marathon-Data.zip',
+    archiveUrl: '/scenarios/Marathon-Data.zip',
+    vfsDir: '/scenarios/classic-marathon',
+  },
+  'marathon-2': {
+    id: 'marathon-2',
+    title: 'MARATHON 2: DURANDAL',
+    year: '1995',
+    cacheKey: 'marathon-2-20260930',
+    archiveName: 'Marathon2-Data.zip',
+    archiveUrl: '/scenarios/Marathon2-Data.zip',
+    vfsDir: '/scenarios/marathon-2',
+  },
+  'marathon-infinity': {
+    id: 'marathon-infinity',
+    title: 'MARATHON INFINITY',
+    year: '1996',
+    cacheKey: 'marathon-infinity-20260930',
+    archiveName: 'MarathonInfinity-Data.zip',
+    archiveUrl: '/scenarios/MarathonInfinity-Data.zip',
+    vfsDir: '/scenarios/marathon-infinity',
+  },
+};
 
 export interface ExtractScenarioResult {
   readonly fileCount: number;
@@ -101,21 +142,21 @@ export async function mountScenarioArchiveIntoVfs(
   };
 }
 
-export async function loadClassicScenarioBytes(
+export async function loadBuiltinScenarioBytes(
+  scenario: BuiltinScenarioSpec,
   cache: ScenarioCacheStore,
   onProgress?: (loadedBytes: number, totalBytes: number) => void,
-  archiveUrl: string = CLASSIC_MARATHON_ARCHIVE_URL,
 ): Promise<Uint8Array> {
-  const cached = await cache.get(CLASSIC_MARATHON_CACHE_KEY).catch(() => null);
+  const cached = await cache.get(scenario.cacheKey).catch(() => null);
   if (cached && cached.payload.byteLength > 0) {
     onProgress?.(cached.payload.byteLength, cached.payload.byteLength);
     return new Uint8Array(cached.payload);
   }
 
-  const response = await fetch(archiveUrl);
+  const response = await fetch(scenario.archiveUrl);
   if (!response.ok) {
     throw new Error(
-      `Unable to load Marathon game data (HTTP ${String(response.status)}).`,
+      `Unable to load ${scenario.title} game data (HTTP ${String(response.status)}).`,
     );
   }
 
@@ -125,8 +166,8 @@ export async function loadClassicScenarioBytes(
     onProgress?.(buffer.byteLength, buffer.byteLength);
     await cache
       .put({
-        key: CLASSIC_MARATHON_CACHE_KEY,
-        filename: 'Marathon-Data.zip',
+        key: scenario.cacheKey,
+        filename: scenario.archiveName,
         updatedAt: Date.now(),
         payload: buffer,
       })
@@ -157,8 +198,8 @@ export async function loadClassicScenarioBytes(
 
   await cache
     .put({
-      key: CLASSIC_MARATHON_CACHE_KEY,
-      filename: 'Marathon-Data.zip',
+      key: scenario.cacheKey,
+      filename: scenario.archiveName,
       updatedAt: Date.now(),
       payload: merged.buffer,
     })

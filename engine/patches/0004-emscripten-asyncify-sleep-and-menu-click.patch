@@ -1,0 +1,149 @@
+--- a/Source_Files/CSeries/csmisc_sdl.cpp
++++ b/Source_Files/CSeries/csmisc_sdl.cpp
+@@ -29,6 +29,9 @@
+ #include <chrono>
+ #include <thread>
+ #include "Logging.h"
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ 
+ static const auto epoch = std::chrono::steady_clock::now();
+ 
+@@ -53,7 +56,11 @@
+ 
+ void sleep_for_machine_ticks(uint32 ticks)
+ {
++#ifdef __EMSCRIPTEN__
++	emscripten_sleep(ticks * TIME_SKEW);
++#else
+ 	std::this_thread::sleep_for(std::chrono::milliseconds(ticks*TIME_SKEW));
++#endif
+ }
+ 
+ /*
+@@ -62,7 +69,14 @@
+ 
+ void sleep_until_machine_tick_count(uint64_t ticks)
+ {
++#ifdef __EMSCRIPTEN__
++	auto now = machine_tick_count();
++	if (ticks > now) {
++		emscripten_sleep(static_cast<unsigned int>((ticks - now) * TIME_SKEW));
++	}
++#else
+ 	std::this_thread::sleep_until(std::chrono::steady_clock::time_point(std::chrono::milliseconds(ticks*TIME_SKEW)));
++#endif
+ }
+ 
+ /*
+@@ -70,7 +84,11 @@
+  */
+ void yield(void)
+ {
++#ifdef __EMSCRIPTEN__
++	emscripten_sleep(0);
++#else
+ 	std::this_thread::yield();
++#endif
+ }
+ 
+ /*
+@@ -82,7 +100,14 @@
+ 	auto start = machine_tick_count();
+ 	SDL_Event event;
+ 	while (machine_tick_count() - start < ticks) {
++#ifdef __EMSCRIPTEN__
++		if (!SDL_PollEvent(&event)) {
++			emscripten_sleep(10);
++			continue;
++		}
++#else
+ 		SDL_WaitEventTimeout(&event, ticks);
++#endif
+ 		switch (event.type) {
+ 			case SDL_MOUSEBUTTONDOWN:
+ 			case SDL_KEYDOWN:
+--- a/Source_Files/Misc/interface.cpp
++++ b/Source_Files/Misc/interface.cpp
+@@ -159,6 +159,9 @@
+ #include "sdl_dialogs.h"
+ #include "sdl_widgets.h"
+ #include "network_dialog_widgets_sdl.h"
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ 
+ /* Change this when marathon changes & replays are no longer valid */
+ enum recording_version {
+@@ -3210,7 +3213,11 @@
+ 				}
+ 				else
+ 				{
++#ifdef __EMSCRIPTEN__
++					emscripten_sleep(10);
++#else
+ 					SDL_Delay(10);
++#endif
+ 				}
+ 				if (mouse_changed)
+ 				{
+@@ -3406,8 +3413,17 @@
+ 		if(fade_music) 
+ 		{
++#ifdef __EMSCRIPTEN__
++			auto fade_wait_start = machine_tick_count();
++			while(Music::instance()->Playing() && machine_tick_count() - fade_wait_start < 1000)
++			{
++				Music::instance()->Idle();
++				emscripten_sleep(10);
++			}
++#else
+ 			while(Music::instance()->Playing()) 
+ 				Music::instance()->Idle();
++#endif
+ 
+ 			/* and give up the memory */
+ 			Music::instance()->Pause();
+ 		}
+--- a/Source_Files/RenderOther/fades.cpp
++++ b/Source_Files/RenderOther/fades.cpp
+@@ -71,6 +71,9 @@
+ #include <stdlib.h>
+ #include <math.h>
+ #include <limits.h>
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ 
+ // LP additions:
+ #include <string.h>
+@@ -440,9 +443,13 @@
+ 	obj_copy(animated_color_table, *original_color_table);
+ 	
+ 	explicit_start_fade(type, original_color_table, &animated_color_table);
+ 	while (update_fades())
++	{
+ 		Music::instance()->Idle();
+-		;
++#ifdef __EMSCRIPTEN__
++		emscripten_sleep(10);
++#endif
++	}
+ }
+ 
+ void gamma_correct_color_table(
+--- a/Source_Files/shell.cpp
++++ b/Source_Files/shell.cpp
+@@ -887,6 +887,11 @@
+ 		}
+ #endif
+ 	}
++#ifdef __EMSCRIPTEN__
++	EM_ASM({
++		window.dispatchEvent(new CustomEvent('aleph94:quit'));
++	});
++#endif
+ }
+ 
+ static bool has_cheat_modifiers(void)

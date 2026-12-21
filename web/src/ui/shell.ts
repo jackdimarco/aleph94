@@ -2,7 +2,7 @@ import {
   createInitialEngineState,
   transitionEngineState,
 } from '../engine/stateMachine';
-import type { EngineEvent, EngineState } from '../engine/types';
+import type { BuiltinScenarioId, EngineEvent, EngineState } from '../engine/types';
 import {
   createUnlockedAudioContext,
   flushPersistentHome,
@@ -16,9 +16,10 @@ import {
 } from '../storage/assetCache';
 import { formatBytes, validateScenarioDrop } from '../storage/saveArchive';
 import {
-  loadClassicScenarioBytes,
+  loadBuiltinScenarioBytes,
   mountScenarioArchiveIntoVfs,
   SCENARIO_VFS_DIR,
+  TRILOGY_SCENARIOS,
 } from '../storage/scenarioLoader';
 import { computeFittedViewport } from './viewportFit';
 
@@ -29,12 +30,11 @@ export interface ShellController {
 
 const APP_TITLE = 'Aleph94';
 
-const CLASSIC_MARATHON_SCENARIO = {
-  id: 'classic-marathon' as const,
-  title: 'Classic Marathon',
-  archiveName: 'Marathon-Data.zip',
-  byteLength: 0,
-};
+const BUILTIN_SCENARIO_IDS: readonly BuiltinScenarioId[] = [
+  'classic-marathon',
+  'marathon-2',
+  'marathon-infinity',
+];
 
 function requireElement<T extends HTMLElement>(
   root: ParentNode,
@@ -68,6 +68,7 @@ export function mountPlayerShell(
 ): ShellController {
   let state: EngineState = createInitialEngineState();
   let activeModule: AlephOneModule | null = null;
+  let activeLaunchId: BuiltinScenarioId | null = null;
   let audioContext: AudioContext | null = null;
   let pointerLocked = false;
   let controlsOpen = false;
@@ -111,7 +112,7 @@ export function mountPlayerShell(
         <section class="a94-launch" data-role="launch-overlay">
           <div class="a94-launch-inner">
             <div class="a94-trilogy" role="list" aria-label="Marathon trilogy">
-              <article class="a94-game a94-game-m1" role="listitem">
+              <article class="a94-game a94-game-m1" data-scenario-row="classic-marathon" role="listitem">
                 <div class="a94-game-row">
                   <div class="a94-game-left">
                     <div class="a94-emblem" aria-hidden="true">
@@ -122,22 +123,25 @@ export function mountPlayerShell(
                       <p class="a94-game-year">1994</p>
                     </div>
                   </div>
-                  <button type="button" class="a94-play" data-action="launch">
+                  <button
+                    type="button"
+                    class="a94-play"
+                    data-action="launch"
+                    data-scenario="classic-marathon"
+                  >
                     PLAY
                   </button>
                 </div>
 
-                <div class="a94-progress" data-role="progress" hidden>
+                <div class="a94-progress" data-role="progress" data-scenario="classic-marathon" hidden>
                   <div class="a94-progress-track">
                     <div class="a94-progress-fill" data-role="progress-fill"></div>
                   </div>
                   <p class="a94-progress-label" data-role="progress-label"></p>
                 </div>
-
-                <p class="a94-error" data-role="error-text" hidden></p>
               </article>
 
-              <article class="a94-game a94-game-m2 a94-game-soon" role="listitem">
+              <article class="a94-game a94-game-m2" data-scenario-row="marathon-2" role="listitem">
                 <div class="a94-game-row">
                   <div class="a94-game-left">
                     <div class="a94-emblem" aria-hidden="true">
@@ -148,11 +152,25 @@ export function mountPlayerShell(
                       <p class="a94-game-year">1995</p>
                     </div>
                   </div>
-                  <span class="a94-soon-tag">COMING SOON</span>
+                  <button
+                    type="button"
+                    class="a94-play"
+                    data-action="launch"
+                    data-scenario="marathon-2"
+                  >
+                    PLAY
+                  </button>
+                </div>
+
+                <div class="a94-progress" data-role="progress" data-scenario="marathon-2" hidden>
+                  <div class="a94-progress-track">
+                    <div class="a94-progress-fill" data-role="progress-fill"></div>
+                  </div>
+                  <p class="a94-progress-label" data-role="progress-label"></p>
                 </div>
               </article>
 
-              <article class="a94-game a94-game-m3 a94-game-soon" role="listitem">
+              <article class="a94-game a94-game-m3" data-scenario-row="marathon-infinity" role="listitem">
                 <div class="a94-game-row">
                   <div class="a94-game-left">
                     <div class="a94-emblem" aria-hidden="true">
@@ -171,10 +189,26 @@ export function mountPlayerShell(
                       <p class="a94-game-year">1996</p>
                     </div>
                   </div>
-                  <span class="a94-soon-tag">COMING SOON</span>
+                  <button
+                    type="button"
+                    class="a94-play"
+                    data-action="launch"
+                    data-scenario="marathon-infinity"
+                  >
+                    PLAY
+                  </button>
+                </div>
+
+                <div class="a94-progress" data-role="progress" data-scenario="marathon-infinity" hidden>
+                  <div class="a94-progress-track">
+                    <div class="a94-progress-fill" data-role="progress-fill"></div>
+                  </div>
+                  <p class="a94-progress-label" data-role="progress-label"></p>
                 </div>
               </article>
             </div>
+
+            <p class="a94-error" data-role="error-text" hidden></p>
           </div>
 
           <p class="a94-footnote">
@@ -205,7 +239,7 @@ export function mountPlayerShell(
             <div><dt>P (Main Menu)</dt><dd>Preferences &amp; Rebind</dd></div>
           </dl>
           <p class="a94-drawer-note">
-            Classic Marathon has no jump, crouch, or manual reload (weapons reload automatically when empty).
+            The Marathon trilogy has no jump, crouch, or manual reload (weapons reload automatically when empty).
           </p>
         </aside>
 
@@ -221,11 +255,31 @@ export function mountPlayerShell(
   const homeBtn = requireElement(container, '[data-action="home"]', HTMLButtonElement);
   const gamesBtn = requireElement(container, '[data-action="games"]', HTMLButtonElement);
   const launchOverlayEl = requireElement(container, '[data-role="launch-overlay"]', HTMLElement);
-  const launchBtn = requireElement(container, '[data-action="launch"]', HTMLButtonElement);
-  const progressEl = requireElement(container, '[data-role="progress"]', HTMLElement);
-  const progressFillEl = requireElement(container, '[data-role="progress-fill"]', HTMLElement);
-  const progressLabelEl = requireElement(container, '[data-role="progress-label"]', HTMLElement);
   const errorTextEl = requireElement(container, '[data-role="error-text"]', HTMLElement);
+
+  const rowControls = new Map<
+    BuiltinScenarioId,
+    {
+      readonly button: HTMLButtonElement;
+      readonly progress: HTMLElement;
+      readonly fill: HTMLElement;
+      readonly label: HTMLElement;
+    }
+  >();
+
+  for (const scenarioId of BUILTIN_SCENARIO_IDS) {
+    const rowEl = requireElement(
+      container,
+      `[data-scenario-row="${scenarioId}"]`,
+      HTMLElement,
+    );
+    rowControls.set(scenarioId, {
+      button: requireElement(rowEl, '[data-action="launch"]', HTMLButtonElement),
+      progress: requireElement(rowEl, '[data-role="progress"]', HTMLElement),
+      fill: requireElement(rowEl, '[data-role="progress-fill"]', HTMLElement),
+      label: requireElement(rowEl, '[data-role="progress-label"]', HTMLElement),
+    });
+  }
   const controlsBtn = requireElement(container, '[data-action="controls"]', HTMLButtonElement);
   const closeControlsBtn = requireElement(
     container,
@@ -303,24 +357,36 @@ export function mountPlayerShell(
 
     launchOverlayEl.hidden = running;
     gamesBtn.hidden = !running;
-    launchBtn.hidden = busy;
-    launchBtn.disabled = busy;
-    launchBtn.textContent = state.phase === 'error' ? 'RETRY' : 'PLAY';
 
-    progressEl.hidden = !busy;
-    if (state.phase === 'loading-assets') {
-      const pct =
-        state.totalBytes > 0
+    const progressPct =
+      state.phase === 'loading-assets'
+        ? state.totalBytes > 0
           ? Math.min(100, Math.round((state.loadedBytes / state.totalBytes) * 100))
+          : 0
+        : state.phase === 'booting'
+          ? 100
           : 0;
-      progressFillEl.style.width = `${String(pct)}%`;
-      progressLabelEl.textContent =
-        state.totalBytes > 0
+
+    const progressText =
+      state.phase === 'loading-assets'
+        ? state.totalBytes > 0
           ? `LOADING ${formatBytes(state.loadedBytes)} / ${formatBytes(state.totalBytes)}`
-          : 'LOADING...';
-    } else if (state.phase === 'booting') {
-      progressFillEl.style.width = '100%';
-      progressLabelEl.textContent = 'STARTING...';
+          : 'LOADING...'
+        : state.phase === 'booting'
+          ? 'STARTING...'
+          : '';
+
+    for (const [scenarioId, controls] of rowControls) {
+      const isSelected = activeLaunchId === scenarioId;
+      controls.button.disabled = busy;
+      controls.button.hidden = busy && isSelected;
+      controls.button.textContent =
+        state.phase === 'error' && isSelected ? 'RETRY' : 'PLAY';
+      controls.progress.hidden = !(busy && isSelected);
+      if (busy && isSelected) {
+        controls.fill.style.width = `${String(progressPct)}%`;
+        controls.label.textContent = progressText;
+      }
     }
 
     errorTextEl.hidden = state.phase !== 'error';
@@ -391,16 +457,27 @@ export function mountPlayerShell(
     }
   }
 
-  async function launchClassicMarathon(): Promise<void> {
+  async function launchBuiltinScenario(scenarioId: BuiltinScenarioId): Promise<void> {
     if (activeModule) {
       return;
     }
 
-    dispatch({ type: 'LOAD_SCENARIO', scenario: CLASSIC_MARATHON_SCENARIO });
+    const spec = TRILOGY_SCENARIOS[scenarioId];
+    activeLaunchId = scenarioId;
+    dispatch({
+      type: 'LOAD_SCENARIO',
+      scenario: {
+        id: spec.id,
+        title: spec.title,
+        archiveName: spec.archiveName,
+        byteLength: 0,
+      },
+    });
     audioContext ??= createUnlockedAudioContext();
 
     try {
-      const archiveBytes = await loadClassicScenarioBytes(
+      const archiveBytes = await loadBuiltinScenarioBytes(
+        spec,
         cache,
         (loadedBytes, totalBytes) => {
           dispatch({ type: 'ASSET_PROGRESS', loadedBytes, totalBytes });
@@ -419,11 +496,11 @@ export function mountPlayerShell(
       });
       activeModule = module;
 
-      await mountScenarioArchiveIntoVfs(module.FS, archiveBytes, SCENARIO_VFS_DIR);
+      await mountScenarioArchiveIntoVfs(module.FS, archiveBytes, spec.vfsDir);
 
       dispatch({ type: 'ENGINE_BOOTED', pointerLocked: false });
       canvasEl.focus();
-      module.callMain(['--nogl', SCENARIO_VFS_DIR]);
+      module.callMain(['--nogl', spec.vfsDir]);
     } catch (error) {
       const message =
         error instanceof Error
@@ -468,11 +545,17 @@ export function mountPlayerShell(
     void returnToLandingPage();
   });
 
-  launchBtn.addEventListener('click', () => {
-    audioContext ??= createUnlockedAudioContext();
-    resumeAudioContext(audioContext);
-    void launchClassicMarathon();
+  window.addEventListener('aleph94:quit', () => {
+    void returnToLandingPage();
   });
+
+  for (const [scenarioId, controls] of rowControls) {
+    controls.button.addEventListener('click', () => {
+      audioContext ??= createUnlockedAudioContext();
+      resumeAudioContext(audioContext);
+      void launchBuiltinScenario(scenarioId);
+    });
+  }
 
   function tryAcquirePointerLock(): void {
     if (

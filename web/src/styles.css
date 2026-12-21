@@ -2,22 +2,25 @@
   --black: #000000;
   --surface: #07090b;
   --green: #00ff41;
-  --green-soft: #7ee398;
-  --green-dim: #4aa862;
-  --green-faint: #195929;
-  --green-line: #123d1d;
+  --green-soft: rgba(0, 255, 65, 0.78);
+  --green-dim: rgba(0, 255, 65, 0.56);
+  --green-faint: rgba(0, 255, 65, 0.28);
+  --green-line: rgba(0, 255, 65, 0.2);
   --m1-accent: #6cb4ff;
+  --m1-hover: #9acbff;
   --m1-title: #eef6ff;
-  --m1-glow: rgba(108, 180, 255, 0.24);
-  --m1-border: rgba(108, 180, 255, 0.48);
+  --m1-glow: rgba(108, 180, 255, 0.28);
+  --m1-hover-wash: rgba(108, 180, 255, 0.08);
   --m2-accent: #f5c542;
+  --m2-hover: #ffe07a;
   --m2-title: #f5f0e2;
-  --m2-glow: rgba(245, 197, 66, 0.16);
-  --m2-border: rgba(245, 197, 66, 0.3);
+  --m2-glow: rgba(245, 197, 66, 0.24);
+  --m2-hover-wash: rgba(245, 197, 66, 0.08);
   --m3-accent: #c9d4e0;
+  --m3-hover: #eef4fa;
   --m3-title: #eef2f7;
-  --m3-glow: rgba(201, 212, 224, 0.16);
-  --m3-border: rgba(201, 212, 224, 0.3);
+  --m3-glow: rgba(201, 212, 224, 0.24);
+  --m3-hover-wash: rgba(201, 212, 224, 0.08);
   --amber: #f5c542;
   --font-display: 'Antonio', 'Bahnschrift', 'DIN Alternate', 'Franklin Gothic Medium', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
@@ -176,29 +179,32 @@ body,
   transition: background 140ms ease;
 }
 
-.a94-game-m1 {
-  --game-accent: var(--m1-accent);
-  --game-title: var(--m1-title);
-  --game-glow: var(--m1-glow);
-  --game-border: var(--m1-border);
+.a94-game:hover {
+  background: linear-gradient(90deg, var(--game-hover-wash) 0%, transparent 72%);
 }
 
-.a94-game-m1:hover {
-  background: linear-gradient(90deg, rgba(108, 180, 255, 0.08) 0%, transparent 72%);
+.a94-game-m1 {
+  --game-accent: var(--m1-accent);
+  --game-hover: var(--m1-hover);
+  --game-title: var(--m1-title);
+  --game-glow: var(--m1-glow);
+  --game-hover-wash: var(--m1-hover-wash);
 }
 
 .a94-game-m2 {
   --game-accent: var(--m2-accent);
+  --game-hover: var(--m2-hover);
   --game-title: var(--m2-title);
   --game-glow: var(--m2-glow);
-  --game-border: var(--m2-border);
+  --game-hover-wash: var(--m2-hover-wash);
 }
 
 .a94-game-m3 {
   --game-accent: var(--m3-accent);
+  --game-hover: var(--m3-hover);
   --game-title: var(--m3-title);
   --game-glow: var(--m3-glow);
-  --game-border: var(--m3-border);
+  --game-hover-wash: var(--m3-hover-wash);
 }
 
 .a94-game-row {
@@ -268,10 +274,6 @@ body,
   color: var(--game-accent);
 }
 
-.a94-game-soon .a94-game-title {
-  color: rgba(238, 243, 248, 0.78);
-}
-
 .a94-play {
   flex: none;
   min-width: 196px;
@@ -286,35 +288,27 @@ body,
   letter-spacing: 0.26em;
   padding-left: calc(2.4rem + 0.26em);
   cursor: pointer;
-  box-shadow: 0 0 28px rgba(108, 180, 255, 0.34);
-  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+  box-shadow: 0 0 26px var(--game-glow);
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
 }
 
 .a94-play:hover,
 .a94-play:focus-visible {
-  background: #9acbff;
-  border-color: #9acbff;
+  background: var(--game-hover);
+  border-color: var(--game-hover);
   color: var(--black);
-  box-shadow: 0 0 38px rgba(108, 180, 255, 0.58);
+  box-shadow: 0 0 38px var(--game-glow);
   outline: none;
+}
+
+.a94-play:disabled {
+  opacity: 0.35;
+  cursor: default;
+  box-shadow: none;
 }
 
 .a94-play[hidden] {
   display: none;
-}
-
-.a94-soon-tag {
-  flex: none;
-  min-width: 196px;
-  padding: 0.9rem 1.25rem;
-  text-align: center;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  padding-left: calc(1.25rem + 0.2em);
-  color: var(--game-accent);
-  opacity: 0.82;
-  user-select: none;
 }
 
 .a94-progress {
@@ -332,14 +326,14 @@ body,
 .a94-progress-track {
   width: 100%;
   height: 10px;
-  border: 1px solid var(--m1-accent);
+  border: 1px solid var(--game-accent);
   background: var(--black);
 }
 
 .a94-progress-fill {
   width: 0%;
   height: 100%;
-  background: var(--m1-accent);
+  background: var(--game-accent);
   transition: width 80ms linear;
 }
 
@@ -347,7 +341,7 @@ body,
   margin: 0;
   font-size: 0.76rem;
   letter-spacing: 0.14em;
-  color: var(--m1-accent);
+  color: var(--game-accent);
 }
 
 .a94-error {
@@ -486,10 +480,5 @@ body,
   .a94-game-title {
     font-size: 1.85rem;
     white-space: normal;
-  }
-
-  .a94-soon-tag {
-    text-align: left;
-    padding-left: 0;
   }
 }

@@ -1,4 +1,9 @@
-export type ScenarioId = 'classic-marathon' | 'custom-drop';
+export type BuiltinScenarioId =
+  | 'classic-marathon'
+  | 'marathon-2'
+  | 'marathon-infinity';
+
+export type ScenarioId = BuiltinScenarioId | 'custom-drop';
 
 export interface ScenarioDescriptor {
   readonly id: ScenarioId;
