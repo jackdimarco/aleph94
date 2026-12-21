@@ -169,6 +169,24 @@ RUN set -eux; \
     printf 'Name: zlib\nDescription: Emscripten zlib port\nVersion: 1.3.1\nCflags: -sUSE_ZLIB=1\nLibs: -sUSE_ZLIB=1\n' > "${PC}/zlib.pc"; \
     printf 'Name: libpng\nDescription: Emscripten libpng port\nVersion: 1.6.43\nCflags: -sUSE_LIBPNG=1\nLibs: -sUSE_LIBPNG=1\n' > "${PC}/libpng.pc"
 
+RUN set -eux; \
+    cd /tmp; \
+    curl -fsSL https://github.com/ptitSeb/gl4es/archive/afa2a3466a91b6e84c284e95e7586107c4cbd869.tar.gz -o gl4es.tar.gz; \
+    tar -xzf gl4es.tar.gz; \
+    emcmake cmake -S gl4es-afa2a3466a91b6e84c284e95e7586107c4cbd869 -B gl4es-build \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DSTATICLIB=ON \
+      -DNO_LOADER=ON \
+      -DNO_INIT_CONSTRUCTOR=ON \
+      -DNOEGL=ON \
+      -DNOX11=ON \
+      -DDEFAULT_ES=2; \
+    cmake --build gl4es-build -j"$(nproc)"; \
+    cp -f gl4es-afa2a3466a91b6e84c284e95e7586107c4cbd869/lib/libGL.a "${EM_SYSROOT}/lib/libGL.a"; \
+    cp -a gl4es-afa2a3466a91b6e84c284e95e7586107c4cbd869/include/* "${EM_SYSROOT}/include/"; \
+    emnm "${EM_SYSROOT}/lib/libGL.a" | grep -q "initialize_gl4es"; \
+    rm -rf /tmp/gl4es*
+
 WORKDIR /workspace
 
 ENTRYPOINT ["/bin/bash", "/workspace/engine/build.sh"]

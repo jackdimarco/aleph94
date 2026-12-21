@@ -67,7 +67,7 @@ if ! emconfigure ./configure \
   --without-libyuv \
   --without-catch2 \
   --without-nfd \
-  --disable-opengl \
+  --enable-opengl \
   ac_cv_exeext=.js \
   ac_cv_lib_boost_filesystem_exit=yes \
   OPENAL_CFLAGS="-I${SYSROOT}/include -I${SYSROOT}/include/AL" \
@@ -79,7 +79,7 @@ if ! emconfigure ./configure \
   exit 1
 fi
 
-LINK_FLAGS="${LDFLAGS} -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=2097152 -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=131072 -sASSERTIONS=1 -sFORCE_FILESYSTEM=1 -sINVOKE_RUN=0 -sMODULARIZE=1 -sEXPORT_NAME=createAlephOneModule -sEXPORTED_RUNTIME_METHODS=[\"FS\",\"IDBFS\",\"callMain\"] -lidbfs.js -sSDL2_IMAGE_FORMATS=[\"png\",\"bmp\",\"jpg\"] --embed-file ${PKGDATA_DIR}@/usr/local/share/AlephOne"
+LINK_FLAGS="${LDFLAGS} -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=2097152 -sALLOW_MEMORY_GROWTH=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES2=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=131072 -sASSERTIONS=1 -sFORCE_FILESYSTEM=1 -sINVOKE_RUN=0 -sMODULARIZE=1 -sEXPORT_NAME=createAlephOneModule -sEXPORTED_RUNTIME_METHODS=[\"FS\",\"IDBFS\",\"callMain\"] -lidbfs.js -sSDL2_IMAGE_FORMATS=[\"png\",\"bmp\",\"jpg\"] --embed-file ${PKGDATA_DIR}@/usr/local/share/AlephOne"
 
 emmake make -j"$(nproc)" LDFLAGS="${LINK_FLAGS}"
 

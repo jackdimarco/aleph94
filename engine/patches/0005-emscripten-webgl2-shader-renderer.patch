@@ -1,0 +1,491 @@
+--- a/configure.ac
++++ b/configure.ac
+@@ -185,6 +185,8 @@
+                 [*-*-darwin*],
+                 [ SYS_GL_LIBS="-F/System/Library/Frameworks -framework AGL -framework OpenGL"
+                   CPPFLAGS="$CPPFLAGS -D__DARWIN__ -F/System/Library/Frameworks -I/System/Library/Frameworks/OpenGL.framework/Headers" ],
++                [*-*-emscripten*],
++                [ SYS_GL_LIBS="/opt/em-sysroot/lib/libGL.a" ],
+                 [*-*-linux*],
+                 [ SYS_GL_LIBS="-lGL -lpthread" ],
+                 [ SYS_GL_LIBS="-lGL" ])
+--- a/Source_Files/Misc/preferences.cpp
++++ b/Source_Files/Misc/preferences.cpp
+@@ -4153,7 +4153,7 @@
+ 	preferences->screen_mode.term_scale_level = 2;
+ 	preferences->screen_mode.translucent_map = false;
+ #ifdef __EMSCRIPTEN__
+-	preferences->screen_mode.acceleration = _no_acceleration;
++	preferences->screen_mode.acceleration = _opengl_acceleration;
+ 	preferences->screen_mode.high_resolution = true;
+ 	preferences->screen_mode.fullscreen = false;
+ #else
+--- a/Source_Files/RenderMain/OGL_Headers.h
++++ b/Source_Files/RenderMain/OGL_Headers.h
+@@ -34,6 +34,134 @@
+ #define GLEW_STATIC 1
+ #include <GL/glew.h>
+ 
++#elif defined(__EMSCRIPTEN__)
++
++#ifndef GL_GLEXT_PROTOTYPES
++#define GL_GLEXT_PROTOTYPES 1
++#endif
++
++#include <GL/gl.h>
++#include <GL/glext.h>
++
++extern "C" {
++void gl4es_glAttachObject(GLhandleARB containerObj, GLhandleARB obj);
++GLhandleARB gl4es_glCreateProgramObject(void);
++GLhandleARB gl4es_glCreateShaderObject(GLenum shaderType);
++void gl4es_glDeleteObject(GLhandleARB obj);
++void gl4es_glGetObjectParameteriv(GLhandleARB obj, GLenum pname, GLint *params);
++void gl4es_glUseProgramObject(GLhandleARB programObj);
++}
++
++#undef glActiveTextureARB
++#define glActiveTextureARB gl4es_glActiveTexture
++#undef glAttachObjectARB
++#define glAttachObjectARB gl4es_glAttachObject
++#undef glBindFramebufferEXT
++#define glBindFramebufferEXT gl4es_glBindFramebuffer
++#undef glBindRenderbufferEXT
++#define glBindRenderbufferEXT gl4es_glBindRenderbuffer
++#undef glBlendColorEXT
++#define glBlendColorEXT gl4es_glBlendColor
++#undef glBlendEquationEXT
++#define glBlendEquationEXT gl4es_glBlendEquation
++#undef glBlitFramebufferEXT
++#define glBlitFramebufferEXT gl4es_glBlitFramebuffer
++#undef glCheckFramebufferStatusEXT
++#define glCheckFramebufferStatusEXT gl4es_glCheckFramebufferStatus
++#undef glClientActiveTextureARB
++#define glClientActiveTextureARB gl4es_glClientActiveTexture
++#undef glCompileShaderARB
++#define glCompileShaderARB gl4es_glCompileShader
++#undef glCompressedTexImage2DARB
++#define glCompressedTexImage2DARB gl4es_glCompressedTexImage2D
++#undef glCreateProgramObjectARB
++#define glCreateProgramObjectARB gl4es_glCreateProgramObject
++#undef glCreateShaderObjectARB
++#define glCreateShaderObjectARB gl4es_glCreateShaderObject
++#undef glDeleteFramebuffersEXT
++#define glDeleteFramebuffersEXT gl4es_glDeleteFramebuffers
++#undef glDeleteObjectARB
++#define glDeleteObjectARB gl4es_glDeleteObject
++#undef glDeleteRenderbuffersEXT
++#define glDeleteRenderbuffersEXT gl4es_glDeleteRenderbuffers
++#undef glFramebufferRenderbufferEXT
++#define glFramebufferRenderbufferEXT gl4es_glFramebufferRenderbuffer
++#undef glFramebufferTexture2DEXT
++#define glFramebufferTexture2DEXT gl4es_glFramebufferTexture2D
++#undef glGenFramebuffersEXT
++#define glGenFramebuffersEXT gl4es_glGenFramebuffers
++#undef glGenRenderbuffersEXT
++#define glGenRenderbuffersEXT gl4es_glGenRenderbuffers
++#undef glGetObjectParameterivARB
++#define glGetObjectParameterivARB gl4es_glGetObjectParameteriv
++#undef glGetUniformLocationARB
++#define glGetUniformLocationARB gl4es_glGetUniformLocation
++#undef glLinkProgramARB
++#define glLinkProgramARB gl4es_glLinkProgram
++#undef glMultiTexCoord4fARB
++#define glMultiTexCoord4fARB gl4es_glMultiTexCoord4f
++#undef glRenderbufferStorageEXT
++#define glRenderbufferStorageEXT gl4es_glRenderbufferStorage
++#undef glShaderSourceARB
++#define glShaderSourceARB gl4es_glShaderSource
++#undef glUniform1fARB
++#define glUniform1fARB gl4es_glUniform1f
++#undef glUniform1iARB
++#define glUniform1iARB gl4es_glUniform1i
++#undef glUniformMatrix4fvARB
++#define glUniformMatrix4fvARB gl4es_glUniformMatrix4fv
++#undef glUseProgramObjectARB
++#define glUseProgramObjectARB gl4es_glUseProgramObject
++
++static inline GLint gluScaleImage(
++	GLenum format, GLint widthin, GLint heightin, GLenum typein, const void *datain,
++	GLint widthout, GLint heightout, GLenum typeout, void *dataout)
++{
++	(void)typein;
++	(void)typeout;
++	if (!datain || !dataout || widthin <= 0 || heightin <= 0 || widthout <= 0 || heightout <= 0)
++		return -1;
++	int channels = (format == GL_RGB) ? 3 : 4;
++	const unsigned char *src = static_cast<const unsigned char *>(datain);
++	unsigned char *dst = static_cast<unsigned char *>(dataout);
++	for (int y = 0; y < heightout; ++y) {
++		float gy = ((y + 0.5f) * static_cast<float>(heightin) / static_cast<float>(heightout)) - 0.5f;
++		int y0 = static_cast<int>(gy);
++		if (y0 < 0) y0 = 0;
++		int y1 = (y0 + 1 < heightin) ? y0 + 1 : heightin - 1;
++		float fy = gy - static_cast<float>(y0);
++		if (fy < 0.0f) fy = 0.0f;
++		for (int x = 0; x < widthout; ++x) {
++			float gx = ((x + 0.5f) * static_cast<float>(widthin) / static_cast<float>(widthout)) - 0.5f;
++			int x0 = static_cast<int>(gx);
++			if (x0 < 0) x0 = 0;
++			int x1 = (x0 + 1 < widthin) ? x0 + 1 : widthin - 1;
++			float fx = gx - static_cast<float>(x0);
++			if (fx < 0.0f) fx = 0.0f;
++			const unsigned char *p00 = src + ((y0 * widthin + x0) * channels);
++			const unsigned char *p10 = src + ((y0 * widthin + x1) * channels);
++			const unsigned char *p01 = src + ((y1 * widthin + x0) * channels);
++			const unsigned char *p11 = src + ((y1 * widthin + x1) * channels);
++			unsigned char *out = dst + ((y * widthout + x) * channels);
++			for (int c = 0; c < channels; ++c) {
++				float top = p00[c] * (1.0f - fx) + p10[c] * fx;
++				float bot = p01[c] * (1.0f - fx) + p11[c] * fx;
++				out[c] = static_cast<unsigned char>(top * (1.0f - fy) + bot * fy + 0.5f);
++			}
++		}
++	}
++	return 0;
++}
++
++static inline GLint gluBuild2DMipmaps(
++	GLenum target, GLint internalFormat, GLint width, GLint height,
++	GLenum format, GLenum type, const void *data)
++{
++	glTexImage2D(target, 0, internalFormat, width, height, 0, format, type, data);
++	glGenerateMipmap(target);
++	return 0;
++}
++
+ #else
+ 
+ #ifndef GL_GLEXT_PROTOTYPES
+--- a/Source_Files/RenderOther/screen.cpp
++++ b/Source_Files/RenderOther/screen.cpp
+@@ -38,6 +38,11 @@
+ #include "OGL_Blitter.h"
+ #include "OGL_Faders.h"
+ #include "OGL_Textures.h"
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#include <gl4esinit.h>
++extern "C" void *emscripten_GetProcAddress(const char *name);
++#endif
+ #endif
+ 
+ #include "world.h"
+@@ -82,6 +87,35 @@
+ static SDL_Window *main_screen;
+ static SDL_Renderer *main_render;
+ static SDL_Texture *main_texture;
++#if defined(__EMSCRIPTEN__) && defined(HAVE_OPENGL)
++static int aleph94_canvas_accel = -1;
++
++static void aleph94_get_main_fb_size(int *width, int *height)
++{
++	if (main_screen) {
++		SDL_GL_GetDrawableSize(main_screen, width, height);
++	} else {
++		*width = 1280;
++		*height = 720;
++	}
++}
++
++static void aleph94_init_gl4es(void)
++{
++	static bool initialized = false;
++	if (!initialized) {
++		initialized = true;
++		setenv("LIBGL_GL", "21", 0);
++		setenv("LIBGL_ES", "2", 0);
++		setenv("LIBGL_NPOT", "2", 0);
++		setenv("LIBGL_NOBANNER", "1", 0);
++		setenv("LIBGL_SILENTSTUB", "1", 0);
++		set_getprocaddress(emscripten_GetProcAddress);
++		set_getmainfbsize(aleph94_get_main_fb_size);
++		initialize_gl4es();
++	}
++}
++#endif
+ 
+ // Rendering buffer for the main view, the overhead map, and the terminals.
+ // The HUD has a separate buffer.
+@@ -900,10 +934,25 @@
+ 	}
+ 	
+ 	if (need_mode_change(sdl_width, sdl_height, vmode_width, vmode_height, depth, nogl)) {
++#if defined(__EMSCRIPTEN__) && defined(HAVE_OPENGL)
++	int requested_accel = (!nogl && screen_mode.acceleration != _no_acceleration) ? 1 : 0;
++	if (aleph94_canvas_accel != -1 && requested_accel != aleph94_canvas_accel) {
++		EM_ASM({
++			window.dispatchEvent(new CustomEvent('aleph94:quit'));
++		});
++		emscripten_sleep(250);
++		return;
++	}
++#endif
+ #ifdef HAVE_OPENGL
+ 	if (!nogl && screen_mode.acceleration != _no_acceleration) {
+ 		passed_shader = false;
+ 		flags |= SDL_WINDOW_OPENGL;
++#ifdef __EMSCRIPTEN__
++		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
++		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
++		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
++#endif
+ 		SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+ 		SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+ 		SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+@@ -916,7 +965,9 @@
+ 			SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
+ 			SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
+ 		}
++#ifndef __EMSCRIPTEN__
+ 		SDL_GL_SetSwapInterval(Get_OGL_ConfigureData().WaitForVSync ? 1 : 0);
++#endif
+ 	}
+ #endif 
+ 
+@@ -977,16 +1028,27 @@
+ 	{
+ 		// see if we can actually run shaders
+ 		if (!context_created) {
+-			SDL_GL_CreateContext(main_screen);
+-			context_created = true;
++			if (SDL_GL_CreateContext(main_screen) != NULL) {
++				context_created = true;
++#ifdef __EMSCRIPTEN__
++				aleph94_init_gl4es();
++#endif
++			}
+ 		}
+ #if defined (__WIN32__) && (HAVE_OPENGL)
+ 		glewInit();
+ #endif
+-		if (!OGL_CheckExtension("GL_ARB_vertex_shader") || !OGL_CheckExtension("GL_ARB_fragment_shader") || !OGL_CheckExtension("GL_ARB_shader_objects") || !OGL_CheckExtension("GL_ARB_shading_language_100"))
++		if (!context_created || !OGL_CheckExtension("GL_ARB_vertex_shader") || !OGL_CheckExtension("GL_ARB_fragment_shader") || !OGL_CheckExtension("GL_ARB_shader_objects") || !OGL_CheckExtension("GL_ARB_shading_language_100"))
+ 		{
+ 			logWarning("OpenGL (Shader) renderer is not available");
+ 			fprintf(stderr, "WARNING: Failed to initialize OpenGL renderer\n");
+ 			fprintf(stderr, "WARNING: Retrying with Software renderer\n");
+ 			screen_mode.acceleration = graphics_preferences->screen_mode.acceleration = _no_acceleration;
++#ifdef __EMSCRIPTEN__
++			if (main_screen != NULL) {
++				SDL_DestroyWindow(main_screen);
++				main_screen = NULL;
++			}
++			flags &= ~SDL_WINDOW_OPENGL;
++#endif
+ 			main_screen = SDL_CreateWindow(get_application_name().c_str(),
+@@ -1071,9 +1133,18 @@
+ #ifdef HAVE_OPENGL
+ 	if (!context_created && !nogl && screen_mode.acceleration != _no_acceleration) {
+-		SDL_GL_CreateContext(main_screen);
+-		context_created = true;
++		if (SDL_GL_CreateContext(main_screen) != NULL) {
++			context_created = true;
++#ifdef __EMSCRIPTEN__
++			aleph94_init_gl4es();
++#endif
++		}
+ 	}
+ #endif
++#if defined(__EMSCRIPTEN__) && defined(HAVE_OPENGL)
++	if (aleph94_canvas_accel == -1) {
++		aleph94_canvas_accel = (!nogl && screen_mode.acceleration != _no_acceleration) ? 1 : 0;
++	}
++#endif
+ 	} // end if need_window
+ 	if (nogl || screen_mode.acceleration == _no_acceleration) {
+ 		if (!main_render) {
+--- a/Source_Files/RenderMain/OGL_FBO.cpp
++++ b/Source_Files/RenderMain/OGL_FBO.cpp
+@@ -41,8 +41,18 @@
+ 	
+ 	glGenTextures(1, &texID);
++#ifdef __EMSCRIPTEN__
++	glBindTexture(GL_TEXTURE_2D, texID);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++	glTexImage2D(GL_TEXTURE_2D, 0, srgb ? GL_SRGB : GL_RGB8, _w, _h, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
++	glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, texID, 0);
++#else
+ 	glBindTexture(GL_TEXTURE_RECTANGLE_ARB, texID);
+ 	glTexImage2D(GL_TEXTURE_RECTANGLE_ARB, 0, srgb ? GL_SRGB : GL_RGB8, _w, _h, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+ 	glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_RECTANGLE_ARB, texID, 0);
++#endif
+ 	assert(glCheckFramebufferStatusEXT(GL_FRAMEBUFFER_EXT) == GL_FRAMEBUFFER_COMPLETE_EXT);
+ 	glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
+ }
+@@ -84,8 +94,15 @@
+ 
+ void FBO::draw() {
++#ifdef __EMSCRIPTEN__
++	glBindTexture(GL_TEXTURE_2D, texID);
++	glEnable(GL_TEXTURE_2D);
++	OGL_RenderTexturedRect(0, 0, _w, _h, 0.0f, 1.0f, 1.0f, 0.0f);
++	glDisable(GL_TEXTURE_2D);
++#else
+ 	glBindTexture(GL_TEXTURE_RECTANGLE_ARB, texID);
+ 	glEnable(GL_TEXTURE_RECTANGLE_ARB);
+ 	OGL_RenderTexturedRect(0, 0, _w, _h, 0, _h, _w, 0);
+ 	glDisable(GL_TEXTURE_RECTANGLE_ARB);
++#endif
+ }
+ 
+@@ -186,21 +203,35 @@
+ 	
+ 	// set up FBO passed in as texture #1
+ 	glActiveTextureARB(GL_TEXTURE1_ARB);
++#ifdef __EMSCRIPTEN__
++	glBindTexture(GL_TEXTURE_2D, other.texID);
++	glEnable(GL_TEXTURE_2D);
++#else
+ 	glBindTexture(GL_TEXTURE_RECTANGLE_ARB, other.texID);
+ 	glEnable(GL_TEXTURE_RECTANGLE_ARB);
++#endif
+ 	glActiveTextureARB(GL_TEXTURE0_ARB);
+ 	
+ 	glClientActiveTextureARB(GL_TEXTURE1_ARB);
+ 	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
++#ifdef __EMSCRIPTEN__
++	GLfloat multi_coordinates[8] = { 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f };
++	glTexCoordPointer(2, GL_FLOAT, 0, multi_coordinates);
++#else
+ 	GLint multi_coordinates[8] = { 0, GLint(other._h), GLint(other._w), GLint(other._h), GLint(other._w), 0, 0, 0 };
+ 	glTexCoordPointer(2, GL_INT, 0, multi_coordinates);
++#endif
+ 	glClientActiveTextureARB(GL_TEXTURE0_ARB);
+ 	
+ 	draw(true);
+ 	
+ 	// tear down multitexture stuff
+ 	glActiveTextureARB(GL_TEXTURE1_ARB);
++#ifdef __EMSCRIPTEN__
++	glDisable(GL_TEXTURE_2D);
++#else
+ 	glDisable(GL_TEXTURE_RECTANGLE_ARB);
++#endif
+ 	glActiveTextureARB(GL_TEXTURE0_ARB);
+ 	
+ 	glClientActiveTextureARB(GL_TEXTURE1_ARB);
+--- a/Source_Files/RenderMain/OGL_Shader.cpp
++++ b/Source_Files/RenderMain/OGL_Shader.cpp
+@@ -406,9 +406,16 @@
+ 	"	vertexColor = gl_Color;\n"
+ 	"}\n";
++#ifdef __EMSCRIPTEN__
++#define A94_FBO_SAMPLER "sampler2D"
++#define A94_FBO_TEXTURE "texture2D"
++#else
++#define A94_FBO_SAMPLER "sampler2DRect"
++#define A94_FBO_TEXTURE "texture2DRect"
++#endif
+ 	defaultFragmentPrograms["gamma"] = ""
+-	"uniform sampler2DRect texture0;\n"
++	"uniform " A94_FBO_SAMPLER " texture0;\n"
+ 	"uniform float gammaAdjust;\n"
+ 	"void main (void) {\n"
+-	"	vec4 color0 = texture2DRect(texture0, gl_TexCoord[0].xy);\n"
++	"	vec4 color0 = " A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy);\n"
+ 	"	gl_FragColor = vec4(pow(color0.r, gammaAdjust), pow(color0.g, gammaAdjust), pow(color0.b, gammaAdjust), 1.0);\n"
+ 	"}\n";
+@@ -421,7 +428,7 @@
+         "	vertexColor = gl_Color;\n"
+         "}\n";
+     defaultFragmentPrograms["blur"] = ""
+-        "uniform sampler2DRect texture0;\n"
++        "uniform " A94_FBO_SAMPLER " texture0;\n"
+         "uniform float offsetx;\n"
+         "uniform float offsety;\n"
+         "uniform float pass;\n"
+@@ -443,13 +450,13 @@
+         "void main (void) {\n"
+         "	vec2 s = vec2(offsetx, offsety);\n"
+         "	// Thanks to Renaud Bedard - http://theinstructionlimit.com/?p=43\n"
+-        "	vec3 c = s2l(texture2DRect(texture0, gl_TexCoord[0].xy).rgb);\n"
++        "	vec3 c = s2l(" A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy).rgb);\n"
+         "	vec3 t = f0 * c;\n"
+-        "	t += f1 * s2l(texture2DRect(texture0, gl_TexCoord[0].xy - o1*s).rgb);\n"
+-        "	t += f1 * s2l(texture2DRect(texture0, gl_TexCoord[0].xy + o1*s).rgb);\n"
+-        "	t += f2 * s2l(texture2DRect(texture0, gl_TexCoord[0].xy - o2*s).rgb);\n"
+-        "	t += f2 * s2l(texture2DRect(texture0, gl_TexCoord[0].xy + o2*s).rgb);\n"
+-        "	t += f3 * s2l(texture2DRect(texture0, gl_TexCoord[0].xy - o3*s).rgb);\n"
+-        "	t += f3 * s2l(texture2DRect(texture0, gl_TexCoord[0].xy + o3*s).rgb);\n"
++        "	t += f1 * s2l(" A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy - o1*s).rgb);\n"
++        "	t += f1 * s2l(" A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy + o1*s).rgb);\n"
++        "	t += f2 * s2l(" A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy - o2*s).rgb);\n"
++        "	t += f2 * s2l(" A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy + o2*s).rgb);\n"
++        "	t += f3 * s2l(" A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy - o3*s).rgb);\n"
++        "	t += f3 * s2l(" A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy + o3*s).rgb);\n"
+         "	gl_FragColor = vec4(l2s(t), 1.0) * vertexColor;\n"
+         "}\n";    
+@@ -463,8 +470,8 @@
+         "	vertexColor = gl_Color;\n"
+         "}\n";
+     defaultFragmentPrograms["bloom"] = ""
+-        "uniform sampler2DRect texture0;\n"
+-        "uniform sampler2DRect texture1;\n"
++        "uniform " A94_FBO_SAMPLER " texture0;\n"
++        "uniform " A94_FBO_SAMPLER " texture1;\n"
+         "uniform float pass;\n"
+         "varying vec4 vertexColor;\n"
+         "vec3 s2l(vec3 srgb) { return srgb * srgb; }\n"
+@@ -475,10 +482,12 @@
+ 		"vec3 b2l(vec3 bloom) { return bloom; }\n"
+         "#endif\n"
+         "void main (void) {\n"
+-        "	vec4 color0 = texture2DRect(texture0, gl_TexCoord[0].xy);\n"
+-        "	vec4 color1 = texture2DRect(texture1, gl_TexCoord[1].xy);\n"
++        "	vec4 color0 = " A94_FBO_TEXTURE "(texture0, gl_TexCoord[0].xy);\n"
++        "	vec4 color1 = " A94_FBO_TEXTURE "(texture1, gl_TexCoord[1].xy);\n"
+         "	vec3 color = l2s(s2l(color0.rgb) + b2l(color1.rgb));\n"
+         "	gl_FragColor = vec4(color, 1.0);\n"
+         "}\n";
++#undef A94_FBO_SAMPLER
++#undef A94_FBO_TEXTURE
+ 
+ 	defaultVertexPrograms["landscape"] =
+--- a/Source_Files/RenderMain/RenderRasterize_Shader.cpp
++++ b/Source_Files/RenderMain/RenderRasterize_Shader.cpp
+@@ -64,11 +64,21 @@
+ 		for (int i = 0; i < passes; i++) {
+ 			_shader_blur->enable();
++#ifdef __EMSCRIPTEN__
++			_shader_blur->setFloat(Shader::U_OffsetX, 1.0f / static_cast<float>(_width));
++			_shader_blur->setFloat(Shader::U_OffsetY, 0.0f);
++#else
+ 			_shader_blur->setFloat(Shader::U_OffsetX, 1);
+ 			_shader_blur->setFloat(Shader::U_OffsetY, 0);
++#endif
+ 			_shader_blur->setFloat(Shader::U_Pass, i + 1);
+ 			_swapper.filter(false);
+ 
++#ifdef __EMSCRIPTEN__
++			_shader_blur->setFloat(Shader::U_OffsetX, 0.0f);
++			_shader_blur->setFloat(Shader::U_OffsetY, 1.0f / static_cast<float>(_height));
++#else
+ 			_shader_blur->setFloat(Shader::U_OffsetX, 0);
+ 			_shader_blur->setFloat(Shader::U_OffsetY, 1);
++#endif
+ 			_shader_blur->setFloat(Shader::U_Pass, i + 1);
+ 			_swapper.filter(false);
+--- a/Source_Files/RenderMain/OGL_Setup.cpp
++++ b/Source_Files/RenderMain/OGL_Setup.cpp
+@@ -240,9 +240,17 @@
+ 	// Reasonable default flags
++#ifdef __EMSCRIPTEN__
++	Data.Flags = OGL_Flag_Fader | OGL_Flag_Map |
++		OGL_Flag_HUD | OGL_Flag_LiqSeeThru | OGL_Flag_3D_Models | OGL_Flag_ZBuffer |
++		OGL_Flag_Fog | OGL_Flag_Blur;
++
++	Data.AnisotropyLevel = 8.0;
++#else
+ 	Data.Flags = OGL_Flag_Fader | OGL_Flag_Map |
+ 		OGL_Flag_HUD | OGL_Flag_LiqSeeThru | OGL_Flag_3D_Models | OGL_Flag_ZBuffer |
+ 		OGL_Flag_Fog | OGL_Flag_MimicSW;
+ 
+         Data.AnisotropyLevel = 0.0; // off
++#endif
+ 	Data.Multisamples = 0; // off
+ 	
+ 	Data.VoidColor = rgb_black;			// Self-explanatory

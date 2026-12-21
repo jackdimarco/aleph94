@@ -110,8 +110,9 @@ export function mountPlayerShell(
         ></canvas>
 
         <section class="a94-launch" data-role="launch-overlay">
-          <div class="a94-launch-inner">
-            <div class="a94-trilogy" role="list" aria-label="Marathon trilogy">
+          <div class="a94-launch-stage">
+            <div class="a94-launch-inner">
+              <div class="a94-trilogy" role="list" aria-label="Marathon trilogy">
               <article class="a94-game a94-game-m1" data-scenario-row="classic-marathon" role="listitem">
                 <div class="a94-game-row">
                   <div class="a94-game-left">
@@ -129,7 +130,8 @@ export function mountPlayerShell(
                     data-action="launch"
                     data-scenario="classic-marathon"
                   >
-                    PLAY
+                    <span class="a94-play-glyph" aria-hidden="true">▸</span>
+                    <span class="a94-play-label" data-role="play-label">PLAY</span>
                   </button>
                 </div>
 
@@ -158,7 +160,8 @@ export function mountPlayerShell(
                     data-action="launch"
                     data-scenario="marathon-2"
                   >
-                    PLAY
+                    <span class="a94-play-glyph" aria-hidden="true">▸</span>
+                    <span class="a94-play-label" data-role="play-label">PLAY</span>
                   </button>
                 </div>
 
@@ -195,7 +198,8 @@ export function mountPlayerShell(
                     data-action="launch"
                     data-scenario="marathon-infinity"
                   >
-                    PLAY
+                    <span class="a94-play-glyph" aria-hidden="true">▸</span>
+                    <span class="a94-play-label" data-role="play-label">PLAY</span>
                   </button>
                 </div>
 
@@ -209,11 +213,12 @@ export function mountPlayerShell(
             </div>
 
             <p class="a94-error" data-role="error-text" hidden></p>
+            </div>
           </div>
 
-          <p class="a94-footnote">
-            Unofficial browser port powered by Aleph One. Not affiliated with Bungie.
-          </p>
+          <footer class="a94-footer">
+            <span>UNOFFICIAL BROWSER PORT POWERED BY ALEPH ONE · NOT AFFILIATED WITH BUNGIE</span>
+          </footer>
         </section>
 
         <aside class="a94-drawer" data-role="controls-drawer" hidden>
@@ -261,6 +266,7 @@ export function mountPlayerShell(
     BuiltinScenarioId,
     {
       readonly button: HTMLButtonElement;
+      readonly buttonLabel: HTMLElement;
       readonly progress: HTMLElement;
       readonly fill: HTMLElement;
       readonly label: HTMLElement;
@@ -275,6 +281,7 @@ export function mountPlayerShell(
     );
     rowControls.set(scenarioId, {
       button: requireElement(rowEl, '[data-action="launch"]', HTMLButtonElement),
+      buttonLabel: requireElement(rowEl, '[data-role="play-label"]', HTMLElement),
       progress: requireElement(rowEl, '[data-role="progress"]', HTMLElement),
       fill: requireElement(rowEl, '[data-role="progress-fill"]', HTMLElement),
       label: requireElement(rowEl, '[data-role="progress-label"]', HTMLElement),
@@ -380,7 +387,7 @@ export function mountPlayerShell(
       const isSelected = activeLaunchId === scenarioId;
       controls.button.disabled = busy;
       controls.button.hidden = busy && isSelected;
-      controls.button.textContent =
+      controls.buttonLabel.textContent =
         state.phase === 'error' && isSelected ? 'RETRY' : 'PLAY';
       controls.progress.hidden = !(busy && isSelected);
       if (busy && isSelected) {
@@ -447,7 +454,7 @@ export function mountPlayerShell(
 
       dispatch({ type: 'ENGINE_BOOTED', pointerLocked: false });
       canvasEl.focus();
-      module.callMain(['--nogl', SCENARIO_VFS_DIR]);
+      module.callMain([SCENARIO_VFS_DIR]);
     } catch (error) {
       const message =
         error instanceof Error
@@ -500,7 +507,7 @@ export function mountPlayerShell(
 
       dispatch({ type: 'ENGINE_BOOTED', pointerLocked: false });
       canvasEl.focus();
-      module.callMain(['--nogl', spec.vfsDir]);
+      module.callMain([spec.vfsDir]);
     } catch (error) {
       const message =
         error instanceof Error

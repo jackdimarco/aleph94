@@ -4,6 +4,7 @@ import {
   ALEPH_HOME_DIR,
   flushPersistentHome,
   hasEmbeddedDefaultTheme,
+  migrateLegacyBrowserPreferences,
   mountPersistentHome,
   resumeAudioContext,
   type AlephOneModule,
@@ -94,5 +95,58 @@ describe('wasmRuntime persistence and theme checks', () => {
     const resumeRunning = vi.fn(() => Promise.resolve());
     resumeAudioContext({ state: 'running', resume: resumeRunning });
     expect(resumeRunning).not.toHaveBeenCalled();
+  });
+
+  it('migrates legacy browser preferences to modern WebGL2 and input defaults once', () => {
+    const legacyXml = [
+      '<mara_prefs>',
+      '  <graphics scmode_accel="0" ogl_flags="19353" anisotropy_level="0"/>',
+      '  <input device="0" modifiers="16"/>',
+      '</mara_prefs>',
+    ].join('\n');
+    const files = new Map<string, Uint8Array>([
+      [`${ALEPH_HOME_DIR}/Marathon Preferences`, new TextEncoder().encode(legacyXml)],
+      [`${ALEPH_HOME_DIR}/saved-game.sga`, new Uint8Array([1, 2, 3])],
+    ]);
+    const storageData = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => storageData.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storageData.set(key, value);
+      },
+    };
+    const { module } = createFakeHarness({
+      readdir: vi.fn(() => ['.', '..', 'Marathon Preferences', 'saved-game.sga']),
+      readFile: vi.fn((path: string) => {
+        const data = files.get(path);
+        if (!data) {
+          throw new Error(`Missing ${path}`);
+        }
+        return data;
+      }),
+      writeFile: vi.fn((path: string, data: Uint8Array) => {
+        files.set(path, data);
+      }),
+    });
+
+    expect(migrateLegacyBrowserPreferences(module.FS, storage)).toBe(true);
+    const migrated = new TextDecoder().decode(
+      files.get(`${ALEPH_HOME_DIR}/Marathon Preferences`),
+    );
+    expect(migrated).toContain('scmode_accel="1"');
+    expect(migrated).toContain('anisotropy_level="8"');
+    expect(migrated).toContain('modifiers="48"');
+    const oglFlagsMatch = /ogl_flags="(\d+)"/.exec(migrated);
+    expect(oglFlagsMatch).not.toBeNull();
+    const migratedFlags = Number.parseInt(oglFlagsMatch?.[1] ?? '0', 10);
+    expect(migratedFlags & 0x4000).toBe(0);
+    expect(migratedFlags & 0x1000).toBe(0x1000);
+    expect(migratedFlags & 0x0100).toBe(0x0100);
+
+    files.set(`${ALEPH_HOME_DIR}/Marathon Preferences`, new TextEncoder().encode(legacyXml));
+    expect(migrateLegacyBrowserPreferences(module.FS, storage)).toBe(false);
+    expect(new TextDecoder().decode(files.get(`${ALEPH_HOME_DIR}/Marathon Preferences`))).toContain(
+      'scmode_accel="0"',
+    );
   });
 });
