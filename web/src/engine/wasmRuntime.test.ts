@@ -6,6 +6,7 @@ import {
   hasEmbeddedDefaultTheme,
   migrateLegacyBrowserPreferences,
   mountPersistentHome,
+  resolveWasmAssetUrl,
   resumeAudioContext,
   type AlephOneModule,
   type EmscriptenFs,
@@ -164,5 +165,15 @@ describe('wasmRuntime persistence and theme checks', () => {
     expect(new TextDecoder().decode(files.get(`${ALEPH_HOME_DIR}/Marathon Preferences`))).toContain(
       'scmode_accel="0"',
     );
+  });
+
+  it('resolves local, CDN, and versioned WASM asset URLs cleanly', () => {
+    expect(resolveWasmAssetUrl(undefined, 'alephone.wasm')).toBe('/wasm/alephone.wasm');
+    expect(resolveWasmAssetUrl('https://assets.aleph94.com/wasm/', 'alephone.wasm')).toBe(
+      'https://assets.aleph94.com/wasm/alephone.wasm',
+    );
+    expect(
+      resolveWasmAssetUrl('https://assets.aleph94.com/wasm/', 'alephone.wasm', '2026.12.21'),
+    ).toBe('https://assets.aleph94.com/wasm/alephone.wasm?v=2026.12.21');
   });
 });

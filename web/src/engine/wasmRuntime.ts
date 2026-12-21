@@ -238,21 +238,41 @@ function loadFactoryScript(scriptUrl: string): Promise<AlephOneModuleFactory> {
   return pendingFactoryScript;
 }
 
+export const DEFAULT_WASM_BASE_URL = '/wasm';
+
+export function resolveWasmAssetUrl(
+  baseUrl: string | undefined,
+  filename: string,
+  version?: string,
+): string {
+  const trimmedBase = baseUrl?.trim();
+  const cleanBase = (trimmedBase && trimmedBase.length > 0 ? trimmedBase : DEFAULT_WASM_BASE_URL)
+    .replace(/\/+$/, '');
+  const cleanFile = filename.replace(/^\/+/, '');
+  const trimmedVersion = version?.trim();
+  if (!trimmedVersion) {
+    return `${cleanBase}/${cleanFile}`;
+  }
+  return `${cleanBase}/${cleanFile}?v=${encodeURIComponent(trimmedVersion)}`;
+}
+
 export async function loadAlephOneModule(
   canvas: HTMLCanvasElement,
   options?: {
     readonly baseUrl?: string;
+    readonly version?: string;
     readonly audioContext?: AudioContext | null;
     readonly onLog?: (line: string) => void;
     readonly onErrorLog?: (line: string) => void;
   },
 ): Promise<AlephOneModule> {
-  const baseUrl = (options?.baseUrl ?? '/wasm').replace(/\/+$/, '');
-  const factory = await loadFactoryScript(`${baseUrl}/alephone.js`);
+  const baseUrl = options?.baseUrl ?? import.meta.env.VITE_WASM_BASE_URL;
+  const version = options?.version ?? import.meta.env.VITE_WASM_VERSION;
+  const factory = await loadFactoryScript(resolveWasmAssetUrl(baseUrl, 'alephone.js', version));
 
   const config: AlephOneModuleConfig = {
     canvas,
-    locateFile: (file: string) => `${baseUrl}/${file}`,
+    locateFile: (file: string) => resolveWasmAssetUrl(baseUrl, file, version),
     ...(options?.audioContext ? { SDL2: { audioContext: options.audioContext } } : {}),
     ...(options?.onLog ? { print: options.onLog } : {}),
     ...(options?.onErrorLog ? { printErr: options.onErrorLog } : {}),

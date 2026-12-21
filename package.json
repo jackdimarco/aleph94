@@ -2,7 +2,7 @@
   "name": "aleph94",
   "version": "0.1.0",
   "private": true,
-  "description": "Play Bungie's 1994 Classic Marathon in the browser, powered by a lean Aleph One WebAssembly engine",
+  "description": "Play Bungie's 1994-1996 Marathon Trilogy in the browser, powered by an Aleph One WebAssembly + WebGL2 engine",
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "npm --prefix web run dev",

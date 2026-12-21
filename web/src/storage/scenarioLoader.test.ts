@@ -2,8 +2,10 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
 import type { EmscriptenFs } from '../engine/wasmRuntime';
 import {
+  buildScenarioArchiveUrl,
   detectCommonRootPrefix,
   mountScenarioArchiveIntoVfs,
+  resolveScenarioBaseUrl,
   TRILOGY_SCENARIOS,
 } from './scenarioLoader';
 
@@ -14,6 +16,17 @@ describe('TRILOGY_SCENARIOS', () => {
     expect(new Set(specs.map((s) => s.cacheKey)).size).toBe(3);
     expect(new Set(specs.map((s) => s.archiveUrl)).size).toBe(3);
     expect(new Set(specs.map((s) => s.vfsDir)).size).toBe(3);
+  });
+
+  it('resolves local and CDN scenario base URLs cleanly', () => {
+    expect(resolveScenarioBaseUrl(undefined)).toBe('/scenarios');
+    expect(resolveScenarioBaseUrl('   ')).toBe('/scenarios');
+    expect(resolveScenarioBaseUrl('https://assets.aleph94.com/scenarios///')).toBe(
+      'https://assets.aleph94.com/scenarios',
+    );
+    expect(
+      buildScenarioArchiveUrl('Marathon-Data.zip', 'https://assets.aleph94.com/scenarios/'),
+    ).toBe('https://assets.aleph94.com/scenarios/Marathon-Data.zip');
   });
 });
 

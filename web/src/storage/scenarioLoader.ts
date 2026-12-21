@@ -4,6 +4,23 @@ import type { EmscriptenFs } from '../engine/wasmRuntime';
 import type { ScenarioCacheStore } from './assetCache';
 
 export const SCENARIO_VFS_DIR = '/scenarios/custom-drop';
+export const DEFAULT_SCENARIO_BASE_URL = '/scenarios';
+
+export function resolveScenarioBaseUrl(configured?: string): string {
+  const trimmed = configured?.trim();
+  if (!trimmed) {
+    return DEFAULT_SCENARIO_BASE_URL;
+  }
+  return trimmed.replace(/\/+$/, '');
+}
+
+export function buildScenarioArchiveUrl(archiveName: string, baseUrl?: string): string {
+  const cleanBase = resolveScenarioBaseUrl(baseUrl);
+  const cleanName = archiveName.replace(/^\/+/, '');
+  return `${cleanBase}/${cleanName}`;
+}
+
+const SCENARIO_BASE_URL = resolveScenarioBaseUrl(import.meta.env.VITE_SCENARIO_BASE_URL);
 
 export interface BuiltinScenarioSpec {
   readonly id: BuiltinScenarioId;
@@ -24,7 +41,7 @@ export const TRILOGY_SCENARIOS: Readonly<
     year: '1994',
     cacheKey: 'classic-marathon-20260930',
     archiveName: 'Marathon-Data.zip',
-    archiveUrl: '/scenarios/Marathon-Data.zip',
+    archiveUrl: buildScenarioArchiveUrl('Marathon-Data.zip', SCENARIO_BASE_URL),
     vfsDir: '/scenarios/classic-marathon',
   },
   'marathon-2': {
@@ -33,7 +50,7 @@ export const TRILOGY_SCENARIOS: Readonly<
     year: '1995',
     cacheKey: 'marathon-2-20260930',
     archiveName: 'Marathon2-Data.zip',
-    archiveUrl: '/scenarios/Marathon2-Data.zip',
+    archiveUrl: buildScenarioArchiveUrl('Marathon2-Data.zip', SCENARIO_BASE_URL),
     vfsDir: '/scenarios/marathon-2',
   },
   'marathon-infinity': {
@@ -42,7 +59,7 @@ export const TRILOGY_SCENARIOS: Readonly<
     year: '1996',
     cacheKey: 'marathon-infinity-20260930',
     archiveName: 'MarathonInfinity-Data.zip',
-    archiveUrl: '/scenarios/MarathonInfinity-Data.zip',
+    archiveUrl: buildScenarioArchiveUrl('MarathonInfinity-Data.zip', SCENARIO_BASE_URL),
     vfsDir: '/scenarios/marathon-infinity',
   },
 };
