@@ -30,6 +30,16 @@ export interface ShellController {
 
 const APP_TITLE = 'Aleph94';
 
+interface NavigatorKeyboardLock {
+  lock(keyCodes?: readonly string[]): Promise<void>;
+  unlock(): void;
+}
+
+function getNavigatorKeyboard(): NavigatorKeyboardLock | null {
+  const nav = navigator as Navigator & { keyboard?: NavigatorKeyboardLock };
+  return nav.keyboard && typeof nav.keyboard.lock === 'function' ? nav.keyboard : null;
+}
+
 const BUILTIN_SCENARIO_IDS: readonly BuiltinScenarioId[] = [
   'classic-marathon',
   'marathon-2',
@@ -71,6 +81,8 @@ export function mountPlayerShell(
   let activeLaunchId: BuiltinScenarioId | null = null;
   let audioContext: AudioContext | null = null;
   let pointerLocked = false;
+  let aimUnlockPromptVisible = false;
+  let aimPromptTimer: number | null = null;
   let controlsOpen = false;
   let dragDepth = 0;
 
@@ -81,10 +93,16 @@ export function mountPlayerShell(
       <header class="a94-bar">
         <button type="button" class="a94-brand" data-action="home" aria-label="Aleph94 home">
           <svg class="a94-mark" viewBox="0 0 64 64" aria-hidden="true">
-            <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4.5" />
-            <circle cx="22.5" cy="26" r="5.5" fill="currentColor" />
-            <circle cx="41.5" cy="26" r="5.5" fill="currentColor" />
-            <circle cx="32" cy="42.5" r="5.5" fill="currentColor" />
+            <polygon
+              points="6,10 58,10 32,55"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="4.5"
+              stroke-linejoin="miter"
+            />
+            <circle cx="23" cy="20" r="4.6" fill="currentColor" />
+            <circle cx="41" cy="20" r="4.6" fill="currentColor" />
+            <circle cx="32" cy="35.5" r="4.6" fill="currentColor" />
           </svg>
           <span>ALEPH94</span>
         </button>
@@ -223,7 +241,7 @@ export function mountPlayerShell(
           <dl class="a94-keys a94-keys-featured">
             <div><dt>Tab</dt><dd>Doors, Switches &amp; Terminals</dd></div>
             <div><dt>M (- / =)</dt><dd>Overlay Map (Zoom)</dd></div>
-            <div><dt>Esc</dt><dd>Pause / Quit Prompt</dd></div>
+            <div><dt>Esc</dt><dd>Exit Terminal / Pause</dd></div>
           </dl>
           <dl class="a94-keys">
             <div><dt>W A S D</dt><dd>Move &amp; Strafe (Always Run)</dd></div>
@@ -231,6 +249,7 @@ export function mountPlayerShell(
             <div><dt>Left Click / Space</dt><dd>Primary Fire</dd></div>
             <div><dt>Right Click / Shift</dt><dd>Secondary Fire</dd></div>
             <div><dt>Left Ctrl</dt><dd>Hold to Walk / Swim</dd></div>
+            <div><dt>Backspace</dt><dd>Exit Terminal (Keep Mouse Lock)</dd></div>
             <div><dt>F / R / Scroll</dt><dd>Prev / Next Weapon</dd></div>
             <div><dt>Q / E</dt><dd>Glance Left / Right</dd></div>
             <div><dt>V</dt><dd>Recenter View</dd></div>
@@ -243,6 +262,10 @@ export function mountPlayerShell(
             The Marathon trilogy has no jump, crouch, or manual reload (weapons reload automatically when empty).
           </p>
         </aside>
+
+        <div class="a94-aim-pill" data-role="aim-pill" hidden>
+          AIM UNLOCKED · CLICK OR PRESS A KEY TO RESUME
+        </div>
 
         <div class="a94-drop-cover" data-role="drop-cover" hidden>
           <span>DROP SCENARIO .ZIP TO PLAY</span>
@@ -304,6 +327,7 @@ export function mountPlayerShell(
     HTMLButtonElement,
   );
   const fileInputEl = requireElement(container, '[data-role="file-input"]', HTMLInputElement);
+  const aimPillEl = requireElement(container, '[data-role="aim-pill"]', HTMLElement);
   const dropCoverEl = requireElement(container, '[data-role="drop-cover"]', HTMLElement);
 
   function syncCanvasViewport(): void {
@@ -348,6 +372,15 @@ export function mountPlayerShell(
 
   document.addEventListener('fullscreenchange', () => {
     syncCanvasViewport();
+    const keyboard = getNavigatorKeyboard();
+    if (!keyboard) {
+      return;
+    }
+    if (document.fullscreenElement === stageEl) {
+      void keyboard.lock(['Escape']).catch(() => undefined);
+    } else {
+      keyboard.unlock();
+    }
   });
 
   syncCanvasViewport();
@@ -394,6 +427,12 @@ export function mountPlayerShell(
     errorTextEl.textContent = state.phase === 'error' ? state.message : '';
 
     controlsDrawerEl.hidden = !controlsOpen;
+    aimPillEl.hidden = !(
+      aimUnlockPromptVisible &&
+      !pointerLocked &&
+      !controlsOpen &&
+      state.phase === 'running'
+    );
   }
 
   function dispatch(event: EngineEvent): void {
@@ -550,6 +589,12 @@ export function mountPlayerShell(
     void returnToLandingPage();
   });
 
+  window.addEventListener('aleph94:flush', () => {
+    if (activeModule) {
+      void flushPersistentHome(activeModule).catch(() => undefined);
+    }
+  });
+
   for (const [scenarioId, controls] of rowControls) {
     controls.button.addEventListener('click', () => {
       audioContext ??= createUnlockedAudioContext();
@@ -558,7 +603,25 @@ export function mountPlayerShell(
     });
   }
 
+  function clearAimPromptTimer(): void {
+    if (aimPromptTimer !== null) {
+      window.clearTimeout(aimPromptTimer);
+      aimPromptTimer = null;
+    }
+  }
+
+  function syncAimPromptVisibility(): void {
+    if (
+      aimUnlockPromptVisible &&
+      (pointerLocked || activeModule?._aleph94_wants_pointer_lock?.() !== 1)
+    ) {
+      aimUnlockPromptVisible = false;
+      render();
+    }
+  }
+
   function tryAcquirePointerLock(): void {
+    syncAimPromptVisibility();
     if (
       !controlsOpen &&
       state.phase === 'running' &&
@@ -580,8 +643,15 @@ export function mountPlayerShell(
 
   window.addEventListener('keydown', (event) => {
     resumeAudioContext(audioContext ?? activeModule?.SDL2?.audioContext);
+    if (event.key === 'Escape') {
+      clearAimPromptTimer();
+      if (aimUnlockPromptVisible) {
+        aimUnlockPromptVisible = false;
+        render();
+      }
+      return;
+    }
     const shouldSkipLockKey =
-      event.key === 'Escape' ||
       event.altKey ||
       event.metaKey ||
       (event.ctrlKey && event.key !== 'Control');
@@ -596,8 +666,28 @@ export function mountPlayerShell(
     pointerLocked = isLocked;
     activeModule?._aleph94_set_pointer_locked?.(isLocked ? 1 : 0);
 
-    if (wasLocked && !isLocked && state.phase === 'running') {
+    clearAimPromptTimer();
+    if (isLocked) {
+      if (aimUnlockPromptVisible) {
+        aimUnlockPromptVisible = false;
+        render();
+      }
+      return;
+    }
+
+    if (wasLocked && state.phase === 'running') {
       activeModule?._aleph94_request_pause_prompt?.();
+      aimPromptTimer = window.setTimeout(() => {
+        aimPromptTimer = null;
+        if (
+          !pointerLocked &&
+          state.phase === 'running' &&
+          activeModule?._aleph94_wants_pointer_lock?.() === 1
+        ) {
+          aimUnlockPromptVisible = true;
+          render();
+        }
+      }, 80);
     }
   });
 

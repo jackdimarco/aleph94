@@ -1,0 +1,169 @@
+--- a/Source_Files/RenderOther/FontHandler.h
++++ b/Source_Files/RenderOther/FontHandler.h
+@@ -132,6 +132,14 @@ public:
+ 	GLuint TxtrID;
+ 	GLuint NearFilter = GL_LINEAR;
+ 	uint32 DispList;
++#ifdef __EMSCRIPTEN__
++	struct OGLGlyph {
++		short Width;
++		GLfloat Left, Top, Right, Bottom;
++	};
++	OGLGlyph Glyphs[256];
++	short GlyphAscent, GlyphDescent, GlyphPad;
++#endif
+ 	static std::set<FontSpecifier*> *m_font_registry;
+ #endif
+ };
+--- a/Source_Files/RenderOther/FontHandler.cpp
++++ b/Source_Files/RenderOther/FontHandler.cpp
+@@ -173,6 +173,8 @@ void FontSpecifier::OGL_Reset(bool IsStarting)
+ 	if (!IsStarting && OGL_Texture)
+ 	{
+ 		glDeleteTextures(1,&TxtrID);
++#ifndef __EMSCRIPTEN__
+ 		glDeleteLists(DispList,256);
++#endif
+ 		OGL_Deregister(this);
+ 	}
+@@ -295,39 +295,54 @@ void FontSpecifier::OGL_Reset(bool IsStarting)
+ 	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+ 	
+  	// Allocate and create display lists of rendering commands
++#ifdef __EMSCRIPTEN__
++	memset(Glyphs, 0, sizeof(Glyphs));
++	GlyphAscent = ascent_p;
++	GlyphDescent = descent_p;
++	GlyphPad = Pad;
++#else
+  	DispList = glGenLists(256);
++#endif
+  	GLfloat TWidNorm = GLfloat(1)/TxtrWidth;
+  	GLfloat THtNorm = GLfloat(1)/TxtrHeight;
+  	for (int k=0; k<=LastLine; k++)
+  	{
+  		unsigned char Which = CharStarts[k];
+  		GLfloat Top = k*(THtNorm*GlyphHeight);
+  		GLfloat Bottom = (k+1)*(THtNorm*GlyphHeight);
+  		int Pos = 0;
+  		for (int m=0; m<CharCounts[k]; m++)
+  		{
+  			short Width = widths_p[Which];
+  			int NewPos = Pos + Width;
+  			GLfloat Left = TWidNorm*Pos;
+  			GLfloat Right = TWidNorm*NewPos;
+  			
++#ifdef __EMSCRIPTEN__
++			Glyphs[Which].Width = Width;
++			Glyphs[Which].Left = Left;
++			Glyphs[Which].Top = Top;
++			Glyphs[Which].Right = Right;
++			Glyphs[Which].Bottom = Bottom;
++#else
+  			glNewList(DispList + Which, GL_COMPILE);
+  			
+  			// Move to the current glyph's (padded) position
+  			glTranslatef(-Pad,0,0);
+  			
+  			// Draw the glyph rectangle
+ 			OGL_RenderTexturedRect(0, -ascent_p, Width, descent_p + ascent_p,
+ 								   Left, Top, Right, Bottom);
+ 			
+ 			// Move to the next glyph's position
+ 			glTranslated(Width-Pad,0,0);
+ 			
+  			glEndList();
++#endif
+  			
+  			// For next one
+  			Pos = NewPos;
+  			Which++;
+  		}
+  	}
+ }
+@@ -356,11 +356,27 @@ void FontSpecifier::OGL_Render(const char *Text)
+ 	glBindTexture(GL_TEXTURE_2D,TxtrID);
+ 	
++#ifdef __EMSCRIPTEN__
++	glEnableClientState(GL_VERTEX_ARRAY);
++	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
++	size_t Len = MIN(strlen(Text),255);
++	for (size_t k=0; k<Len; k++)
++	{
++		unsigned char c = Text[k];
++		const OGLGlyph &g = Glyphs[c];
++		if (g.Width <= 0) continue;
++		glTranslatef(-GlyphPad, 0, 0);
++		OGL_RenderTexturedRect(0, -GlyphAscent, g.Width, GlyphDescent + GlyphAscent,
++							   g.Left, g.Top, g.Right, g.Bottom);
++		glTranslatef(g.Width - GlyphPad, 0, 0);
++	}
++#else
+ 	size_t Len = MIN(strlen(Text),255);
+ 	for (size_t k=0; k<Len; k++)
+ 	{
+ 		unsigned char c = Text[k];
+ 		glCallList(DispList+c);
+ 	}
++#endif
+ 	
+ 	glPopAttrib();
+ }
+--- a/Source_Files/RenderMain/OGL_Render.cpp
++++ b/Source_Files/RenderMain/OGL_Render.cpp
+@@ -3031,10 +3031,12 @@ bool OGL_RenderText(short BaseX, short BaseY, const char *Text, unsigned char r,
+ 	
+ 	// Create display list for the current text string;
+ 	// use the "standard" text-font display list (display lists can be nested)
++#ifndef __EMSCRIPTEN__
+ 	GLuint TextDisplayList;
+ 	TextDisplayList = glGenLists(1);
+ 	glNewList(TextDisplayList,GL_COMPILE);
+ 	GetOnScreenFont().OGL_Render(Text);
+ 	glEndList();
++#endif
+ 	
+ 	// Place the text in the foreground of the display
+@@ -3081,17 +3081,27 @@ bool OGL_RenderText(short BaseX, short BaseY, const char *Text, unsigned char r,
+ 	
+ 	glLoadIdentity();
+ 	glTranslatef(BaseX+1.0F,BaseY+1.0F,Depth);
++#ifdef __EMSCRIPTEN__
++	GetOnScreenFont().OGL_Render(Text);
++#else
+ 	glCallList(TextDisplayList);
++#endif
+ 	
+ 	// Foreground
+ 	SglColor3f(r/255.0f,g/255.0f,b/255.0f);
+ 
+ 	glLoadIdentity();
+ 	glTranslatef(BaseX,BaseY,Depth);
++#ifdef __EMSCRIPTEN__
++	GetOnScreenFont().OGL_Render(Text);
++#else
+ 	glCallList(TextDisplayList);
++#endif
+ 		
+ 	// Clean up
++#ifndef __EMSCRIPTEN__
+ 	glDeleteLists(TextDisplayList,1);
++#endif
+ 	glPopMatrix();
+ 	
+ 	return true;
+--- a/Source_Files/RenderOther/HUDRenderer_Lua.cpp
++++ b/Source_Files/RenderOther/HUDRenderer_Lua.cpp
+@@ -117,6 +117,12 @@ void HUD_Lua_Class::start_draw(void)
+ 		glEnable(GL_BLEND);
+ 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+ 		glDisable(GL_FOG);
++#ifdef __EMSCRIPTEN__
++		glDisable(GL_CULL_FACE);
++		glEnableClientState(GL_VERTEX_ARRAY);
++		glEnableClientState(GL_TEXTURE_COORD_ARRAY);
++		glColor4f(1, 1, 1, 1);
++#endif
+         
+         glMatrixMode(GL_MODELVIEW);
+         glPushMatrix();
