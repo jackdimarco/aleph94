@@ -488,6 +488,18 @@ body,
   user-select: none;
 }
 
+.a94-footer a {
+  color: var(--term-red-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.a94-footer a:hover,
+.a94-footer a:focus-visible {
+  color: #ff8a8a;
+  outline: none;
+}
+
 .a94-drawer {
   position: absolute;
   top: 0.75rem;
@@ -558,6 +570,68 @@ body,
   border-top: 1px solid var(--green-line);
   font-size: 0.7rem;
   color: var(--green-dim);
+}
+
+.a94-saves-copy {
+  margin: 0 0 0.85rem;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--green-dim);
+}
+
+.a94-saves-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.a94-drawer-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--green-bar-border);
+  background: var(--green-bar-bg);
+  color: var(--green);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.a94-drawer-btn:hover,
+.a94-drawer-btn:focus-visible {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--black);
+  outline: none;
+}
+
+.a94-drawer-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.a94-drawer-status {
+  margin: 0.75rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--green-line);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  letter-spacing: 0.08em;
+  color: var(--green);
+}
+
+.a94-drawer-status.is-error {
+  color: var(--amber);
+}
+
+.a94-drawer-status[hidden] {
+  display: none;
 }
 
 .a94-aim-pill {

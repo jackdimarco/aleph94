@@ -1,4 +1,4 @@
-const ALLOWED_SCENARIO_EXTENSIONS = ['.zip', '.scea', '.sga'] as const;
+const ALLOWED_SCENARIO_EXTENSIONS = ['.zip'] as const;
 const MAX_SCENARIO_BYTES = 512 * 1024 * 1024;
 
 export type ScenarioValidationResult =
@@ -21,7 +21,7 @@ export function validateScenarioDrop(
   if (!hasAllowedExtension) {
     return {
       ok: false,
-      reason: 'Unsupported file type. Drop a .zip scenario archive or .sceA/.sga file.',
+      reason: 'Unsupported file type. Drop a .zip scenario archive.',
     };
   }
 

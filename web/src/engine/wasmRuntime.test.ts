@@ -50,22 +50,45 @@ function createFakeHarness(overrides?: Partial<EmscriptenFs>): FakeHarness {
 }
 
 describe('wasmRuntime persistence and theme checks', () => {
-  it('mounts IDBFS on the Aleph One home directory and populates from IndexedDB', async () => {
+  it('mounts IDBFS with autoPersist on the Aleph One home directory and populates from IndexedDB', async () => {
     const { module, mkdirTree, mount, syncfs } = createFakeHarness();
 
     await mountPersistentHome(module);
 
     expect(mkdirTree).toHaveBeenCalledWith(ALEPH_HOME_DIR);
-    expect(mount).toHaveBeenCalledWith(module.IDBFS, {}, ALEPH_HOME_DIR);
+    expect(mount).toHaveBeenCalledWith(
+      module.IDBFS,
+      { autoPersist: true },
+      ALEPH_HOME_DIR,
+    );
     expect(syncfs).toHaveBeenCalledWith(true, expect.any(Function));
   });
 
-  it('flushes virtual filesystem writes back to IndexedDB', async () => {
-    const { module, syncfs } = createFakeHarness();
+  it('flushes virtual filesystem writes back to IndexedDB and serializes concurrent flushes', async () => {
+    const callbacks: Array<(err: unknown) => void> = [];
+    const customSyncfs = vi.fn(
+      (_populate: boolean, callback: (err: unknown) => void) => {
+        callbacks.push(callback);
+      },
+    );
+    const { module } = createFakeHarness({
+      syncfs: customSyncfs,
+    });
 
-    await flushPersistentHome(module);
+    const first = flushPersistentHome(module);
+    const second = flushPersistentHome(module);
 
-    expect(syncfs).toHaveBeenCalledWith(false, expect.any(Function));
+    expect(customSyncfs).toHaveBeenCalledTimes(1);
+    expect(customSyncfs).toHaveBeenCalledWith(false, expect.any(Function));
+
+    callbacks[0]?.(null);
+    await first;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(customSyncfs).toHaveBeenCalledTimes(2);
+
+    callbacks[1]?.(null);
+    await second;
   });
 
   it('propagates syncfs errors cleanly', async () => {

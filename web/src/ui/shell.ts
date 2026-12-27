@@ -15,11 +15,13 @@ import {
   type ScenarioCacheStore,
 } from '../storage/assetCache';
 import { formatBytes, validateScenarioDrop } from '../storage/saveArchive';
+import { exportSavesArchive, importSavesArchive } from '../storage/saveBackup';
 import {
+  extractScenarioArchive,
   loadBuiltinScenarioBytes,
-  mountScenarioArchiveIntoVfs,
   SCENARIO_VFS_DIR,
   TRILOGY_SCENARIOS,
+  writeExtractedScenarioToVfs,
 } from '../storage/scenarioLoader';
 import { isTouchOnlyDevice } from './deviceSupport';
 import { computeFittedViewport } from './viewportFit';
@@ -73,6 +75,41 @@ function lockDocumentTitle(title: string): void {
   observer.observe(titleEl, { childList: true });
 }
 
+function guardCanvasPointerLock(canvas: HTMLCanvasElement): void {
+  if (typeof canvas.requestPointerLock !== 'function') {
+    return;
+  }
+  const original = canvas.requestPointerLock.bind(canvas) as (
+    ...args: unknown[]
+  ) => unknown;
+  canvas.requestPointerLock = (...args: unknown[]): Promise<void> => {
+    try {
+      return Promise.resolve(original(...args)).then(
+        () => undefined,
+        () => undefined,
+      );
+    } catch {
+      return Promise.resolve();
+    }
+  };
+}
+
+function triggerZipDownload(bytes: Uint8Array, filename: string): void {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const blob = new Blob([copy.buffer], { type: 'application/zip' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
 export function mountPlayerShell(
   container: HTMLElement,
   cache: ScenarioCacheStore = new IndexedDbScenarioCache(),
@@ -85,6 +122,10 @@ export function mountPlayerShell(
   let aimUnlockPromptVisible = false;
   let aimPromptTimer: number | null = null;
   let controlsOpen = false;
+  let savesOpen = false;
+  let savesStatusText = '';
+  let savesStatusError = false;
+  let savesBusy = false;
   let dragDepth = 0;
   const touchOnly = isTouchOnlyDevice();
 
@@ -110,6 +151,7 @@ export function mountPlayerShell(
         </button>
         <nav class="a94-nav" aria-label="Player actions">
           <button type="button" class="a94-link" data-action="controls">Controls</button>
+          <button type="button" class="a94-link" data-action="saves">Saves</button>
           <label class="a94-link" data-role="load-scenario-trigger">
             Load Scenario
             <input type="file" accept=".zip" hidden data-role="file-input" />
@@ -270,6 +312,26 @@ export function mountPlayerShell(
           </p>
         </aside>
 
+        <aside class="a94-drawer" data-role="saves-drawer" hidden>
+          <div class="a94-drawer-head">
+            <span>SAVES</span>
+            <button type="button" class="a94-link" data-action="close-saves">Close</button>
+          </div>
+          <p class="a94-saves-copy">
+            Pattern Buffer saves are stored locally per game in this browser. Export a .zip backup to keep or transfer progress across browsers.
+          </p>
+          <div class="a94-saves-actions">
+            <button type="button" class="a94-drawer-btn" data-action="export-saves">
+              Export Saves (.zip)
+            </button>
+            <label class="a94-drawer-btn" data-role="import-saves-trigger">
+              Import Saves (.zip)
+              <input type="file" accept=".zip" hidden data-role="import-saves-input" />
+            </label>
+          </div>
+          <p class="a94-drawer-status" data-role="saves-status" hidden></p>
+        </aside>
+
         <div class="a94-aim-pill" data-role="aim-pill" hidden>
           AIM UNLOCKED · CLICK OR PRESS A KEY TO RESUME
         </div>
@@ -280,7 +342,12 @@ export function mountPlayerShell(
       </main>
 
       <footer class="a94-footer">
-        <span>UNOFFICIAL BROWSER PORT POWERED BY ALEPH ONE · NOT AFFILIATED WITH BUNGIE</span>
+        <span>
+          UNOFFICIAL BROWSER PORT · NOT AFFILIATED WITH BUNGIE · POWERED BY
+          <a href="https://alephone.lhowon.org/" target="_blank" rel="noopener noreferrer">ALEPH ONE</a>
+          ·
+          <a href="https://github.com/jackdimarco/aleph94" target="_blank" rel="noopener noreferrer">SOURCE (GPL-3.0)</a>
+        </span>
       </footer>
     </div>
   `;
@@ -333,6 +400,24 @@ export function mountPlayerShell(
     '[data-role="controls-drawer"]',
     HTMLElement,
   );
+  const savesBtn = requireElement(container, '[data-action="saves"]', HTMLButtonElement);
+  const closeSavesBtn = requireElement(
+    container,
+    '[data-action="close-saves"]',
+    HTMLButtonElement,
+  );
+  const savesDrawerEl = requireElement(container, '[data-role="saves-drawer"]', HTMLElement);
+  const exportSavesBtn = requireElement(
+    container,
+    '[data-action="export-saves"]',
+    HTMLButtonElement,
+  );
+  const importSavesInputEl = requireElement(
+    container,
+    '[data-role="import-saves-input"]',
+    HTMLInputElement,
+  );
+  const savesStatusEl = requireElement(container, '[data-role="saves-status"]', HTMLElement);
   const fullscreenBtn = requireElement(
     container,
     '[data-action="fullscreen"]',
@@ -341,6 +426,8 @@ export function mountPlayerShell(
   const fileInputEl = requireElement(container, '[data-role="file-input"]', HTMLInputElement);
   const aimPillEl = requireElement(container, '[data-role="aim-pill"]', HTMLElement);
   const dropCoverEl = requireElement(container, '[data-role="drop-cover"]', HTMLElement);
+
+  guardCanvasPointerLock(canvasEl);
 
   function syncCanvasViewport(): void {
     const stageWidth = stageEl.clientWidth;
@@ -403,7 +490,8 @@ export function mountPlayerShell(
 
     launchOverlayEl.hidden = running;
     touchNoticeEl.hidden = !touchOnly;
-    loadScenarioTriggerEl.hidden = touchOnly;
+    savesBtn.hidden = touchOnly;
+    loadScenarioTriggerEl.hidden = touchOnly || busy || running || activeModule !== null;
     fullscreenBtn.hidden = touchOnly;
 
     const progressPct =
@@ -444,12 +532,25 @@ export function mountPlayerShell(
     errorTextEl.textContent = state.phase === 'error' ? state.message : '';
 
     controlsDrawerEl.hidden = !controlsOpen;
+    savesDrawerEl.hidden = !savesOpen;
+    exportSavesBtn.disabled = savesBusy;
+    importSavesInputEl.disabled = savesBusy;
+    savesStatusEl.hidden = savesStatusText.length === 0;
+    savesStatusEl.textContent = savesStatusText;
+    savesStatusEl.classList.toggle('is-error', savesStatusError);
     aimPillEl.hidden = !(
       aimUnlockPromptVisible &&
       !pointerLocked &&
       !controlsOpen &&
+      !savesOpen &&
       state.phase === 'running'
     );
+  }
+
+  function canAcceptScenarioDrop(): boolean {
+    const busy = state.phase === 'loading-assets' || state.phase === 'booting';
+    const running = state.phase === 'running' || state.phase === 'paused';
+    return !touchOnly && !busy && !running && activeModule === null;
   }
 
   function dispatch(event: EngineEvent): void {
@@ -462,15 +563,11 @@ export function mountPlayerShell(
     scenarioTitle: string,
     archiveName: string,
   ): Promise<void> {
-    if (activeModule) {
-      dispatch({
-        type: 'FAIL',
-        message: 'Reload the page to switch scenarios.',
-        recoverable: true,
-      });
+    if (!canAcceptScenarioDrop()) {
       return;
     }
 
+    activeLaunchId = null;
     dispatch({
       type: 'LOAD_SCENARIO',
       scenario: {
@@ -488,6 +585,7 @@ export function mountPlayerShell(
     dispatch({ type: 'ASSETS_READY' });
 
     try {
+      const entries = await extractScenarioArchive(archiveBytes);
       audioContext ??= createUnlockedAudioContext();
       const module = await loadAlephOneModule(canvasEl, {
         audioContext,
@@ -498,14 +596,15 @@ export function mountPlayerShell(
           console.warn(`[aleph94] ${line}`);
         },
       });
-      activeModule = module;
 
-      await mountScenarioArchiveIntoVfs(module.FS, archiveBytes, SCENARIO_VFS_DIR);
+      writeExtractedScenarioToVfs(module.FS, entries, SCENARIO_VFS_DIR);
+      activeModule = module;
 
       dispatch({ type: 'ENGINE_BOOTED', pointerLocked: false });
       canvasEl.focus();
       module.callMain([SCENARIO_VFS_DIR]);
     } catch (error) {
+      activeModule = null;
       const message =
         error instanceof Error
           ? error.message
@@ -542,6 +641,7 @@ export function mountPlayerShell(
       );
       dispatch({ type: 'ASSETS_READY' });
 
+      const entries = await extractScenarioArchive(archiveBytes);
       const module = await loadAlephOneModule(canvasEl, {
         audioContext,
         onLog: (line) => {
@@ -551,14 +651,15 @@ export function mountPlayerShell(
           console.warn(`[aleph94] ${line}`);
         },
       });
-      activeModule = module;
 
-      await mountScenarioArchiveIntoVfs(module.FS, archiveBytes, spec.vfsDir);
+      writeExtractedScenarioToVfs(module.FS, entries, spec.vfsDir);
+      activeModule = module;
 
       dispatch({ type: 'ENGINE_BOOTED', pointerLocked: false });
       canvasEl.focus();
       module.callMain([spec.vfsDir]);
     } catch (error) {
+      activeModule = null;
       const message =
         error instanceof Error
           ? error.message
@@ -568,6 +669,12 @@ export function mountPlayerShell(
   }
 
   async function handleDroppedFile(file: File): Promise<void> {
+    if (!canAcceptScenarioDrop()) {
+      return;
+    }
+    audioContext ??= createUnlockedAudioContext();
+    resumeAudioContext(audioContext);
+
     const validation = validateScenarioDrop(file.name, file.size);
     if (!validation.ok) {
       dispatch({ type: 'FAIL', message: validation.reason, recoverable: true });
@@ -640,6 +747,7 @@ export function mountPlayerShell(
     syncAimPromptVisibility();
     if (
       !controlsOpen &&
+      !savesOpen &&
       state.phase === 'running' &&
       activeModule?._aleph94_wants_pointer_lock?.() === 1 &&
       document.pointerLockElement !== canvasEl
@@ -709,6 +817,9 @@ export function mountPlayerShell(
 
   controlsBtn.addEventListener('click', () => {
     controlsOpen = !controlsOpen;
+    if (controlsOpen) {
+      savesOpen = false;
+    }
     render();
   });
 
@@ -717,24 +828,101 @@ export function mountPlayerShell(
     render();
   });
 
+  savesBtn.addEventListener('click', () => {
+    savesOpen = !savesOpen;
+    if (savesOpen) {
+      controlsOpen = false;
+      savesStatusText = '';
+      savesStatusError = false;
+    }
+    render();
+  });
+
+  closeSavesBtn.addEventListener('click', () => {
+    savesOpen = false;
+    render();
+  });
+
+  exportSavesBtn.addEventListener('click', () => {
+    if (savesBusy) {
+      return;
+    }
+    savesBusy = true;
+    savesStatusError = false;
+    savesStatusText = 'EXPORTING SAVES...';
+    render();
+
+    void exportSavesArchive(activeModule)
+      .then((result) => {
+        if (result.fileCount === 0) {
+          savesStatusText = 'NO SAVES FOUND YET. SAVE AT A PATTERN BUFFER IN-GAME FIRST.';
+          savesStatusError = false;
+          return;
+        }
+        triggerZipDownload(result.bytes, result.filename);
+        const noun = result.fileCount === 1 ? 'SAVE FILE' : 'SAVE FILES';
+        savesStatusText = `EXPORTED ${String(result.fileCount)} ${noun}.`;
+        savesStatusError = false;
+      })
+      .catch((error: unknown) => {
+        savesStatusText =
+          error instanceof Error ? error.message : 'Unable to export saves.';
+        savesStatusError = true;
+      })
+      .finally(() => {
+        savesBusy = false;
+        render();
+      });
+  });
+
+  importSavesInputEl.addEventListener('change', () => {
+    const selected = importSavesInputEl.files?.[0];
+    importSavesInputEl.value = '';
+    if (!selected || savesBusy) {
+      return;
+    }
+    savesBusy = true;
+    savesStatusError = false;
+    savesStatusText = 'IMPORTING SAVES...';
+    render();
+
+    void selected
+      .arrayBuffer()
+      .then((buffer) => importSavesArchive(new Uint8Array(buffer), activeModule))
+      .then((result) => {
+        const noun = result.fileCount === 1 ? 'SAVE FILE' : 'SAVE FILES';
+        savesStatusText = `IMPORTED ${String(result.fileCount)} ${noun}.`;
+        savesStatusError = false;
+      })
+      .catch((error: unknown) => {
+        savesStatusText =
+          error instanceof Error ? error.message : 'Unable to import saves.';
+        savesStatusError = true;
+      })
+      .finally(() => {
+        savesBusy = false;
+        render();
+      });
+  });
+
   fullscreenBtn.addEventListener('click', () => {
     if (document.fullscreenElement) {
-      void document.exitFullscreen();
+      void document.exitFullscreen().catch(() => undefined);
     } else {
-      void stageEl.requestFullscreen();
+      void stageEl.requestFullscreen().catch(() => undefined);
     }
   });
 
   fileInputEl.addEventListener('change', () => {
     const selected = fileInputEl.files?.[0];
-    if (selected) {
+    fileInputEl.value = '';
+    if (selected && canAcceptScenarioDrop()) {
       void handleDroppedFile(selected);
-      fileInputEl.value = '';
     }
   });
 
   window.addEventListener('dragenter', (event) => {
-    if (!event.dataTransfer?.types.includes('Files')) {
+    if (!canAcceptScenarioDrop() || !event.dataTransfer?.types.includes('Files')) {
       return;
     }
     dragDepth += 1;
@@ -742,7 +930,7 @@ export function mountPlayerShell(
   });
 
   window.addEventListener('dragover', (event) => {
-    if (event.dataTransfer?.types.includes('Files')) {
+    if (canAcceptScenarioDrop() && event.dataTransfer?.types.includes('Files')) {
       event.preventDefault();
     }
   });
@@ -755,6 +943,11 @@ export function mountPlayerShell(
   });
 
   window.addEventListener('drop', (event) => {
+    if (!canAcceptScenarioDrop()) {
+      dragDepth = 0;
+      dropCoverEl.hidden = true;
+      return;
+    }
     event.preventDefault();
     dragDepth = 0;
     dropCoverEl.hidden = true;

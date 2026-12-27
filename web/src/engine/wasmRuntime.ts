@@ -4,6 +4,7 @@ export interface EmscriptenFs {
   mount(type: unknown, opts: Record<string, unknown>, mountpoint: string): void;
   readdir?(path: string): string[];
   readFile?(path: string): Uint8Array;
+  stat?(path: string): { readonly mode: number };
   syncfs(populate: boolean, callback: (err: unknown) => void): void;
   writeFile(path: string, data: Uint8Array): void;
 }
@@ -165,9 +166,25 @@ export function resumeAudioContext(
   void context.resume().catch(() => undefined);
 }
 
+export function requestPersistentStorage(): void {
+  if (typeof navigator === 'undefined') {
+    return;
+  }
+  const storage = navigator.storage as
+    | (StorageManager & { persist?: () => Promise<boolean> })
+    | undefined;
+  if (!storage || typeof storage.persist !== 'function') {
+    return;
+  }
+  void storage.persist().catch(() => undefined);
+}
+
+const flushChains = new WeakMap<AlephOneModule, Promise<void>>();
+
 export async function mountPersistentHome(module: AlephOneModule): Promise<void> {
   module.FS.mkdirTree(ALEPH_HOME_DIR);
-  module.FS.mount(module.IDBFS, {}, ALEPH_HOME_DIR);
+  module.FS.mount(module.IDBFS, { autoPersist: true }, ALEPH_HOME_DIR);
+  requestPersistentStorage();
 
   await new Promise<void>((resolve, reject) => {
     module.FS.syncfs(true, (err) => {
@@ -180,16 +197,28 @@ export async function mountPersistentHome(module: AlephOneModule): Promise<void>
   });
 }
 
-export async function flushPersistentHome(module: AlephOneModule): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    module.FS.syncfs(false, (err) => {
-      if (err) {
-        reject(toError(err, 'Failed to flush IndexedDB filesystem.'));
-        return;
-      }
-      resolve();
+export function flushPersistentHome(module: AlephOneModule): Promise<void> {
+  const runSync = (): Promise<void> =>
+    new Promise<void>((resolve, reject) => {
+      module.FS.syncfs(false, (err) => {
+        if (err) {
+          reject(toError(err, 'Failed to flush IndexedDB filesystem.'));
+          return;
+        }
+        resolve();
+      });
     });
-  });
+
+  const previous = flushChains.get(module);
+  const next = previous ? previous.then(runSync, runSync) : runSync();
+  const cleanup = (): void => {
+    if (flushChains.get(module) === tracked) {
+      flushChains.delete(module);
+    }
+  };
+  const tracked = next.then(cleanup, cleanup);
+  flushChains.set(module, tracked);
+  return next;
 }
 
 export function hasEmbeddedDefaultTheme(module: AlephOneModule): boolean {
