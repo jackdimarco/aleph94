@@ -16,6 +16,8 @@ describe('validateScenarioDrop', () => {
 
   it('rejects unsupported extensions and empty or oversized files', () => {
     expect(validateScenarioDrop('readme.txt', 100).ok).toBe(false);
+    expect(validateScenarioDrop('Map.sceA', 100).ok).toBe(false);
+    expect(validateScenarioDrop('save.sga', 100).ok).toBe(false);
     expect(validateScenarioDrop('marathon.zip', 0).ok).toBe(false);
     expect(validateScenarioDrop('huge.zip', 600 * 1024 * 1024).ok).toBe(false);
   });

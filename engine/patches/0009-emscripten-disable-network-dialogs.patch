@@ -1,0 +1,16 @@
+--- a/Source_Files/Misc/interface.cpp
++++ b/Source_Files/Misc/interface.cpp
+@@ -2917,7 +2917,12 @@
+ static void handle_network_game(
+ 	bool gatherer)
+ {
+-#if !defined(DISABLE_NETWORKING)
++#if defined(__EMSCRIPTEN__)
++	(void)gatherer;
++	alert_user("Network games are not supported in the browser version.");
++	ForceRepaintMenuDisplay();
++	return;
++#elif !defined(DISABLE_NETWORKING)
+ 	bool successful_gather = false;
+ 	bool joined_resume_game = false;
+ 

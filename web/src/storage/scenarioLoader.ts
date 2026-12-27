@@ -122,12 +122,14 @@ function unzipAsync(archiveBytes: Uint8Array): Promise<Record<string, Uint8Array
   });
 }
 
-export async function mountScenarioArchiveIntoVfs(
-  fs: EmscriptenFs,
+export interface ExtractedScenarioEntry {
+  readonly relativePath: string;
+  readonly data: Uint8Array;
+}
+
+export async function extractScenarioArchive(
   archiveBytes: Uint8Array,
-  targetDir: string = SCENARIO_VFS_DIR,
-): Promise<ExtractScenarioResult> {
-  const cleanTarget = targetDir.replace(/\/+$/, '');
+): Promise<readonly ExtractedScenarioEntry[]> {
   const rawEntries = await unzipAsync(archiveBytes);
 
   const normalizedEntries: Array<{ path: string; data: Uint8Array }> = [];
@@ -146,31 +148,49 @@ export async function mountScenarioArchiveIntoVfs(
     normalizedEntries.map((entry) => entry.path),
   );
 
+  return normalizedEntries.map((entry) => ({
+    relativePath: commonPrefix ? entry.path.slice(commonPrefix.length) : entry.path,
+    data: entry.data,
+  }));
+}
+
+export function writeExtractedScenarioToVfs(
+  fs: EmscriptenFs,
+  entries: readonly ExtractedScenarioEntry[],
+  targetDir: string = SCENARIO_VFS_DIR,
+): ExtractScenarioResult {
+  const cleanTarget = targetDir.replace(/\/+$/, '');
   fs.mkdirTree(cleanTarget);
 
   const decoder = new TextDecoder('utf-8');
   const encoder = new TextEncoder();
 
-  for (const entry of normalizedEntries) {
-    const relativePath = commonPrefix
-      ? entry.path.slice(commonPrefix.length)
-      : entry.path;
-    const fullPath = `${cleanTarget}/${relativePath}`;
+  for (const entry of entries) {
+    const fullPath = `${cleanTarget}/${entry.relativePath}`;
     const lastSlash = fullPath.lastIndexOf('/');
     if (lastSlash > 0) {
       fs.mkdirTree(fullPath.slice(0, lastSlash));
     }
     const payload =
-      relativePath.toLowerCase() === 'scripts/default preferences.xml'
+      entry.relativePath.toLowerCase() === 'scripts/default preferences.xml'
         ? encoder.encode(modernizeScenarioDefaultPreferences(decoder.decode(entry.data)))
         : entry.data;
     fs.writeFile(fullPath, payload);
   }
 
   return {
-    fileCount: normalizedEntries.length,
+    fileCount: entries.length,
     rootDir: cleanTarget,
   };
+}
+
+export async function mountScenarioArchiveIntoVfs(
+  fs: EmscriptenFs,
+  archiveBytes: Uint8Array,
+  targetDir: string = SCENARIO_VFS_DIR,
+): Promise<ExtractScenarioResult> {
+  const entries = await extractScenarioArchive(archiveBytes);
+  return writeExtractedScenarioToVfs(fs, entries, targetDir);
 }
 
 export async function loadBuiltinScenarioBytes(
