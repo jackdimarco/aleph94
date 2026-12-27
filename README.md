@@ -5,7 +5,7 @@
 
 A web port of Bungie's 1994-1996 Marathon FPS trilogy, compiled from Aleph One.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/jackdimarco/aleph94/ci.yml?branch=main&label=CI)](https://github.com/jackdimarco/aleph94/actions/workflows/ci.yml) ![WebAssembly](https://img.shields.io/badge/WebAssembly-Emscripten-654FF0?logo=webassembly&logoColor=white) ![WebGL2](https://img.shields.io/badge/Renderer-WebGL2-990000?logo=webgl&logoColor=white) ![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
+[![CI](https://github.com/jackdimarco/aleph94/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jackdimarco/aleph94/actions/workflows/ci.yml) ![WebAssembly](https://img.shields.io/badge/WebAssembly-Emscripten-654FF0?logo=webassembly&logoColor=white) ![WebGL2](https://img.shields.io/badge/Renderer-WebGL2-990000?logo=webgl&logoColor=white) ![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
 
 <img src="docs/gameplay.webp" alt="Marathon running in Aleph94" width="800" />
 
