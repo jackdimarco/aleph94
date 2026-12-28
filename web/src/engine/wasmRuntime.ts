@@ -38,7 +38,9 @@ export type AlephOneModuleFactory = (
 export const ALEPH_HOME_DIR = '/home/web_user/.alephone';
 export const ALEPH_DEFAULT_THEME_XML =
   '/usr/local/share/AlephOne/Plugins/Default_Theme/Plugin.xml';
-const BROWSER_PREF_MIGRATION_KEY = 'aleph94:browser-pref-migrated-v9';
+export const DEFAULT_MOUSE_SENSITIVITY = '8192';
+const LEGACY_PREF_MIGRATION_KEY = 'aleph94:browser-pref-migrated-v9';
+const BROWSER_PREF_MIGRATION_KEY = 'aleph94:browser-pref-migrated-v10';
 const OGL_FLAG_FOG = 0x0008;
 const OGL_FLAG_LIQ_SEETHRU = 0x0100;
 const OGL_FLAG_BLUR = 0x1000;
@@ -46,14 +48,30 @@ const OGL_FLAG_MIMIC_SW = 0x4000;
 const INPUTMOD_INTERCHANGE_RUN_WALK = 0x0001;
 const INPUTMOD_DONT_AUTO_RECENTER = 0x0020;
 
+function upgradeMouseSensitivity(content: string, legacy: boolean): string {
+  return content.replace(/<input\b[^>]*>/g, (input) => {
+    const horizontal = /\bsens_horizontal="(\d+)"/.exec(input)?.[1];
+    const vertical = /\bsens_vertical="(\d+)"/.exec(input)?.[1];
+    if (!horizontal || horizontal !== vertical) {
+      return input;
+    }
+    const legacyDefault = legacy && ['16384', '3276', '13107'].includes(horizontal);
+    if (horizontal !== '9830' && !legacyDefault) {
+      return input;
+    }
+    return input.replace(
+      /\b(sens_horizontal|sens_vertical)="\d+"/g,
+      `$1="${DEFAULT_MOUSE_SENSITIVITY}"`,
+    );
+  });
+}
+
 function upgradePreferencesXml(content: string): string {
   let updated = content
     .replaceAll('scmode_accel="0"', 'scmode_accel="1"')
     .replaceAll('scmode_auto_resolution="true"', 'scmode_auto_resolution="false"')
     .replaceAll('scmode_translucent_map="false"', 'scmode_translucent_map="true"')
     .replaceAll('near_filter="0"', 'near_filter="1"')
-    .replace(/\bsens_horizontal="(?:16384|3276|13107)"/g, 'sens_horizontal="9830"')
-    .replace(/\bsens_vertical="(?:16384|3276|13107)"/g, 'sens_vertical="9830"')
     .replace(/\s*<disable_plugin\b[^>]*Plugins\/(?:Enhanced HUD|Transparent Liquids)"[^>]*\/>/g, '')
     .replace(/\bscmode_width="\d+"/g, 'scmode_width="1920"')
     .replace(/\bscmode_height="\d+"/g, 'scmode_height="1080"');
@@ -93,10 +111,12 @@ export function migrateLegacyBrowserPreferences(
   if (!fs.readdir || !fs.readFile) {
     return false;
   }
+  let legacy: boolean;
   try {
     if (storage?.getItem(BROWSER_PREF_MIGRATION_KEY) === '1') {
       return false;
     }
+    legacy = storage?.getItem(LEGACY_PREF_MIGRATION_KEY) !== '1';
   } catch {
     return false;
   }
@@ -112,7 +132,8 @@ export function migrateLegacyBrowserPreferences(
     const filePath = `${ALEPH_HOME_DIR}/${entry}`;
     try {
       const content = decoder.decode(fs.readFile(filePath));
-      const updated = upgradePreferencesXml(content);
+      const prefs = legacy ? upgradePreferencesXml(content) : content;
+      const updated = upgradeMouseSensitivity(prefs, legacy);
       if (updated === content) {
         continue;
       }

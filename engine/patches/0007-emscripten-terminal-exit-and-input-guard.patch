@@ -171,8 +171,8 @@
  #endif
  
 +#ifdef __EMSCRIPTEN__
-+	preferences->sens_horizontal = (FIXED_ONE * 3) / 20;
-+	preferences->sens_vertical = (FIXED_ONE * 3) / 20;
++	preferences->sens_horizontal = FIXED_ONE / 8;
++	preferences->sens_vertical = FIXED_ONE / 8;
 +#else
  	preferences->sens_horizontal = FIXED_ONE / 4;
  	preferences->sens_vertical = FIXED_ONE / 4;

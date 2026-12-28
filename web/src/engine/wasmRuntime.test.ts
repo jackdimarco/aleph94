@@ -171,8 +171,8 @@ describe('wasmRuntime persistence and theme checks', () => {
     expect(migrated).toContain('near_filter="1"');
     expect(migrated).toContain('anisotropy_level="8"');
     expect(migrated).toContain('modifiers="49"');
-    expect(migrated).toContain('sens_horizontal="9830"');
-    expect(migrated).toContain('sens_vertical="9830"');
+    expect(migrated).toContain('sens_horizontal="8192"');
+    expect(migrated).toContain('sens_vertical="8192"');
     expect(migrated).not.toContain('Enhanced HUD');
     expect(migrated).not.toContain('Transparent Liquids');
     const oglFlagsMatch = /ogl_flags="(\d+)"/.exec(migrated);
@@ -188,6 +188,36 @@ describe('wasmRuntime persistence and theme checks', () => {
     expect(new TextDecoder().decode(files.get(`${ALEPH_HOME_DIR}/Marathon Preferences`))).toContain(
       'scmode_accel="0"',
     );
+  });
+
+  it.each([
+    [9830, 9830, 8192, 8192],
+    [9830, 6000, 9830, 6000],
+    [5000, 9830, 5000, 9830],
+    [16384, 16384, 16384, 16384],
+  ])('upgrades only the previous default pair (%i, %i) after v9', (x, y, nextX, nextY) => {
+    const prefs = (h: number, v: number): string =>
+      `<mara_prefs><graphics scmode_width="800"/><input sens_vertical="${String(v)}" modifiers="16" sens_horizontal="${String(h)}"/></mara_prefs>`;
+    const original = new TextEncoder().encode(prefs(x, y));
+    let data: Uint8Array = original;
+    const { module } = createFakeHarness({
+      readdir: () => ['Marathon Preferences'],
+      readFile: () => data,
+      writeFile: (_, bytes) => {
+        data = bytes;
+      },
+    });
+    const keys = new Set(['aleph94:browser-pref-migrated-v9']);
+    const storage = {
+      getItem: (key: string) => (keys.has(key) ? '1' : null),
+      setItem: (key: string) => keys.add(key),
+    };
+
+    expect(migrateLegacyBrowserPreferences(module.FS, storage)).toBe(x !== nextX);
+    expect(new TextDecoder().decode(data)).toBe(prefs(nextX, nextY));
+    data = original;
+    expect(migrateLegacyBrowserPreferences(module.FS, storage)).toBe(false);
+    expect(data).toBe(original);
   });
 
   it('resolves local, CDN, and versioned WASM asset URLs cleanly', () => {

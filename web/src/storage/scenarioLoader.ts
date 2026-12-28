@@ -1,6 +1,6 @@
 import { unzip } from 'fflate';
 import type { BuiltinScenarioId } from '../engine/types';
-import type { EmscriptenFs } from '../engine/wasmRuntime';
+import { DEFAULT_MOUSE_SENSITIVITY, type EmscriptenFs } from '../engine/wasmRuntime';
 import type { ScenarioCacheStore } from './assetCache';
 
 export const SCENARIO_VFS_DIR = '/scenarios/custom-drop';
@@ -104,10 +104,17 @@ export function detectCommonRootPrefix(paths: readonly string[]): string {
 }
 
 export function modernizeScenarioDefaultPreferences(xml: string): string {
-  return xml
+  const updated = xml
     .replace(/\s*<disable_plugin\b[^>]*Plugins\/(?:Enhanced HUD|Transparent Liquids)"[^>]*\/>/g, '')
     .replace(/\s*\bogl_flags="\d+"/g, '')
     .replaceAll('near_filter="0"', 'near_filter="1"');
+  if (/<input\b/.test(updated)) {
+    return updated;
+  }
+  return updated.replace(
+    '</mara_prefs>',
+    `  <input sens_horizontal="${DEFAULT_MOUSE_SENSITIVITY}" sens_vertical="${DEFAULT_MOUSE_SENSITIVITY}"/>\n</mara_prefs>`,
+  );
 }
 
 function unzipAsync(archiveBytes: Uint8Array): Promise<Record<string, Uint8Array>> {

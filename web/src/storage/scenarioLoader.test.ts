@@ -4,6 +4,7 @@ import type { EmscriptenFs } from '../engine/wasmRuntime';
 import {
   buildScenarioArchiveUrl,
   detectCommonRootPrefix,
+  modernizeScenarioDefaultPreferences,
   mountScenarioArchiveIntoVfs,
   resolveScenarioBaseUrl,
   TRILOGY_SCENARIOS,
@@ -79,6 +80,11 @@ describe('mountScenarioArchiveIntoVfs', () => {
     expect(createdDirs).toContain('/scenario/Scripts');
   });
 
+  it('preserves a scenario’s explicit mouse settings', () => {
+    const xml = '<mara_prefs><input sens_horizontal="7168" sens_vertical="6144"/></mara_prefs>';
+    expect(modernizeScenarioDefaultPreferences(xml)).toBe(xml);
+  });
+
   it('modernizes bundled Default Preferences.xml while preserving film_profile', async () => {
     const defaultPrefs = [
       '<?xml version="1.0" encoding="utf-8"?>',
@@ -113,6 +119,9 @@ describe('mountScenarioArchiveIntoVfs', () => {
       files.get('/scenarios/marathon-2/Scripts/Default Preferences.xml'),
     );
     expect(written).toContain('film_profile="1"');
+    expect(written).toContain('sens_horizontal="8192"');
+    expect(written).toContain('sens_vertical="8192"');
+    expect(modernizeScenarioDefaultPreferences(written)).toBe(written);
     expect(written).toContain('near_filter="1"');
     expect(written).not.toContain('ogl_flags="19073"');
     expect(written).not.toContain('Enhanced HUD');
