@@ -222,11 +222,11 @@ describe('wasmRuntime persistence and theme checks', () => {
 
   it('resolves local, CDN, and versioned WASM asset URLs cleanly', () => {
     expect(resolveWasmAssetUrl(undefined, 'alephone.wasm')).toBe('/wasm/alephone.wasm');
-    expect(resolveWasmAssetUrl('https://assets.aleph94.com/wasm/', 'alephone.wasm')).toBe(
-      'https://assets.aleph94.com/wasm/alephone.wasm',
+    expect(resolveWasmAssetUrl('https://marathon94-assets.jdimarco.com/wasm/', 'alephone.wasm')).toBe(
+      'https://marathon94-assets.jdimarco.com/wasm/alephone.wasm',
     );
     expect(
-      resolveWasmAssetUrl('https://assets.aleph94.com/wasm/', 'alephone.wasm', '2026.12.21'),
-    ).toBe('https://assets.aleph94.com/wasm/alephone.wasm?v=2026.12.21');
+      resolveWasmAssetUrl('https://marathon94-assets.jdimarco.com/wasm/', 'alephone.wasm', '2026.12.21'),
+    ).toBe('https://marathon94-assets.jdimarco.com/wasm/alephone.wasm?v=2026.12.21');
   });
 });

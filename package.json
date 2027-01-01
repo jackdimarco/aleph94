@@ -1,5 +1,5 @@
 {
-  "name": "aleph94",
+  "name": "marathon94",
   "version": "0.1.0",
   "private": true,
   "description": "Play Bungie's 1994-1996 Marathon Trilogy in the browser, powered by an Aleph One WebAssembly + WebGL2 engine",
@@ -9,6 +9,6 @@
     "build": "npm --prefix web run build",
     "verify": "node scripts/verify.mjs",
     "scenario:fetch": "node scripts/fetch-scenario.mjs",
-    "engine:build": "docker build -t aleph94-engine engine && docker run --rm -v ./:/workspace aleph94-engine"
+    "engine:build": "docker build -t marathon94-engine engine && docker run --rm -v ./:/workspace marathon94-engine"
   }
 }

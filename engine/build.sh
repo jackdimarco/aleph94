@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="/workspace"
 VENDOR_DIR="${ROOT_DIR}/vendor/alephone"
 PATCH_DIR="${ROOT_DIR}/engine/patches"
-BUILD_ROOT="/tmp/aleph94-build"
+BUILD_ROOT="/tmp/marathon94-build"
 SRC_DIR="${BUILD_ROOT}/src"
 PKGDATA_DIR="${BUILD_ROOT}/pkgdata"
 OUT_DIR="${ROOT_DIR}/web/public/wasm"

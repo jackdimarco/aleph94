@@ -97,7 +97,7 @@ function createMemoryModule(
 describe('saveBackup archive round-trip and validation', () => {
   it('formats backup filenames with local YYYY-MM-DD dates', () => {
     expect(buildSaveBackupFilename(new Date(2026, 11, 27))).toBe(
-      'aleph94-saves-2026-12-27.zip',
+      'marathon94-saves-2026-12-27.zip',
     );
   });
 
