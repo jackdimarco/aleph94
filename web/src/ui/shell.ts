@@ -31,7 +31,7 @@ export interface ShellController {
   getState(): EngineState;
 }
 
-const APP_TITLE = 'Aleph94';
+const APP_TITLE = 'Marathon94';
 
 interface NavigatorKeyboardLock {
   lock(keyCodes?: readonly string[]): Promise<void>;
@@ -132,10 +132,10 @@ export function mountPlayerShell(
   lockDocumentTitle(APP_TITLE);
 
   container.innerHTML = `
-    <div class="a94-root">
-      <header class="a94-bar">
-        <button type="button" class="a94-brand" data-action="home" aria-label="Aleph94 home">
-          <svg class="a94-mark" viewBox="0 0 64 64" aria-hidden="true">
+    <div class="m94-root">
+      <header class="m94-bar">
+        <button type="button" class="m94-brand" data-action="home" aria-label="${APP_TITLE} home">
+          <svg class="m94-mark" viewBox="0 0 64 64" aria-hidden="true">
             <polygon
               points="6,10 58,10 32,55"
               fill="none"
@@ -147,103 +147,103 @@ export function mountPlayerShell(
             <circle cx="41" cy="20" r="4.6" fill="currentColor" />
             <circle cx="32" cy="35.5" r="4.6" fill="currentColor" />
           </svg>
-          <span>ALEPH94</span>
+          <span>${APP_TITLE.toUpperCase()}</span>
         </button>
-        <nav class="a94-nav" aria-label="Player actions">
-          <button type="button" class="a94-link" data-action="controls">Controls</button>
-          <button type="button" class="a94-link" data-action="saves">Saves</button>
-          <label class="a94-link" data-role="load-scenario-trigger">
+        <nav class="m94-nav" aria-label="Player actions">
+          <button type="button" class="m94-link" data-action="controls">Controls</button>
+          <button type="button" class="m94-link" data-action="saves">Saves</button>
+          <label class="m94-link" data-role="load-scenario-trigger">
             Load Scenario
             <input type="file" accept=".zip" hidden data-role="file-input" />
           </label>
-          <button type="button" class="a94-link" data-action="fullscreen">Fullscreen</button>
+          <button type="button" class="m94-link" data-action="fullscreen">Fullscreen</button>
         </nav>
       </header>
 
-      <main class="a94-stage" data-role="stage">
+      <main class="m94-stage" data-role="stage">
         <canvas
           id="canvas"
-          class="a94-canvas"
+          class="m94-canvas"
           width="640"
           height="480"
           tabindex="0"
           aria-label="Marathon Trilogy game screen"
         ></canvas>
 
-        <section class="a94-launch" data-role="launch-overlay">
-          <div class="a94-launch-inner">
-            <div class="a94-touch-notice" data-role="touch-notice" role="note" hidden>
-              <p class="a94-touch-title">DESKTOP BROWSER REQUIRED</p>
-              <p class="a94-touch-copy">
-                Aleph94 runs the original 1994-1996 Marathon Trilogy in WebAssembly with Pointer Lock mouselook. Open aleph94.com on a desktop or laptop browser to play.
+        <section class="m94-launch" data-role="launch-overlay">
+          <div class="m94-launch-inner">
+            <div class="m94-touch-notice" data-role="touch-notice" role="note" hidden>
+              <p class="m94-touch-title">DESKTOP BROWSER REQUIRED</p>
+              <p class="m94-touch-copy">
+                ${APP_TITLE} runs the original 1994-1996 Marathon Trilogy in WebAssembly with Pointer Lock mouselook. Open marathon94.jdimarco.com on a desktop or laptop browser to play.
               </p>
             </div>
-            <div class="a94-trilogy" role="list" aria-label="Marathon trilogy">
-              <article class="a94-game a94-game-m1" data-scenario-row="classic-marathon" role="listitem">
-                <div class="a94-game-row">
-                  <div class="a94-game-left">
-                    <div class="a94-emblem" aria-hidden="true">
-                      <span class="a94-numeral">I</span>
+            <div class="m94-trilogy" role="list" aria-label="Marathon trilogy">
+              <article class="m94-game m94-game-m1" data-scenario-row="classic-marathon" role="listitem">
+                <div class="m94-game-row">
+                  <div class="m94-game-left">
+                    <div class="m94-emblem" aria-hidden="true">
+                      <span class="m94-numeral">I</span>
                     </div>
-                    <div class="a94-game-meta">
-                      <h1 class="a94-game-title">MARATHON</h1>
-                      <p class="a94-game-year">1994</p>
+                    <div class="m94-game-meta">
+                      <h1 class="m94-game-title">MARATHON</h1>
+                      <p class="m94-game-year">1994</p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    class="a94-play"
+                    class="m94-play"
                     data-action="launch"
                     data-scenario="classic-marathon"
                   >
-                    <span class="a94-play-glyph" aria-hidden="true">▸</span>
-                    <span class="a94-play-label" data-role="play-label">PLAY</span>
+                    <span class="m94-play-glyph" aria-hidden="true">▸</span>
+                    <span class="m94-play-label" data-role="play-label">PLAY</span>
                   </button>
                 </div>
 
-                <div class="a94-progress" data-role="progress" data-scenario="classic-marathon" hidden>
-                  <div class="a94-progress-track">
-                    <div class="a94-progress-fill" data-role="progress-fill"></div>
+                <div class="m94-progress" data-role="progress" data-scenario="classic-marathon" hidden>
+                  <div class="m94-progress-track">
+                    <div class="m94-progress-fill" data-role="progress-fill"></div>
                   </div>
-                  <p class="a94-progress-label" data-role="progress-label"></p>
+                  <p class="m94-progress-label" data-role="progress-label"></p>
                 </div>
               </article>
 
-              <article class="a94-game a94-game-m2" data-scenario-row="marathon-2" role="listitem">
-                <div class="a94-game-row">
-                  <div class="a94-game-left">
-                    <div class="a94-emblem" aria-hidden="true">
-                      <span class="a94-numeral">II</span>
+              <article class="m94-game m94-game-m2" data-scenario-row="marathon-2" role="listitem">
+                <div class="m94-game-row">
+                  <div class="m94-game-left">
+                    <div class="m94-emblem" aria-hidden="true">
+                      <span class="m94-numeral">II</span>
                     </div>
-                    <div class="a94-game-meta">
-                      <h2 class="a94-game-title">MARATHON 2: DURANDAL</h2>
-                      <p class="a94-game-year">1995</p>
+                    <div class="m94-game-meta">
+                      <h2 class="m94-game-title">MARATHON 2: DURANDAL</h2>
+                      <p class="m94-game-year">1995</p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    class="a94-play"
+                    class="m94-play"
                     data-action="launch"
                     data-scenario="marathon-2"
                   >
-                    <span class="a94-play-glyph" aria-hidden="true">▸</span>
-                    <span class="a94-play-label" data-role="play-label">PLAY</span>
+                    <span class="m94-play-glyph" aria-hidden="true">▸</span>
+                    <span class="m94-play-label" data-role="play-label">PLAY</span>
                   </button>
                 </div>
 
-                <div class="a94-progress" data-role="progress" data-scenario="marathon-2" hidden>
-                  <div class="a94-progress-track">
-                    <div class="a94-progress-fill" data-role="progress-fill"></div>
+                <div class="m94-progress" data-role="progress" data-scenario="marathon-2" hidden>
+                  <div class="m94-progress-track">
+                    <div class="m94-progress-fill" data-role="progress-fill"></div>
                   </div>
-                  <p class="a94-progress-label" data-role="progress-label"></p>
+                  <p class="m94-progress-label" data-role="progress-label"></p>
                 </div>
               </article>
 
-              <article class="a94-game a94-game-m3" data-scenario-row="marathon-infinity" role="listitem">
-                <div class="a94-game-row">
-                  <div class="a94-game-left">
-                    <div class="a94-emblem" aria-hidden="true">
-                      <svg class="a94-infinity" viewBox="0 0 64 32" fill="none">
+              <article class="m94-game m94-game-m3" data-scenario-row="marathon-infinity" role="listitem">
+                <div class="m94-game-row">
+                  <div class="m94-game-left">
+                    <div class="m94-emblem" aria-hidden="true">
+                      <svg class="m94-infinity" viewBox="0 0 64 32" fill="none">
                         <path
                           d="M18.5 7C12.2 7 7 11.1 7 16C7 20.9 12.2 25 18.5 25C25.5 25 38.5 7 45.5 7C51.8 7 57 11.1 57 16C57 20.9 51.8 25 45.5 25C38.5 25 25.5 7 18.5 7Z"
                           stroke="currentColor"
@@ -253,46 +253,46 @@ export function mountPlayerShell(
                         />
                       </svg>
                     </div>
-                    <div class="a94-game-meta">
-                      <h2 class="a94-game-title">MARATHON INFINITY</h2>
-                      <p class="a94-game-year">1996</p>
+                    <div class="m94-game-meta">
+                      <h2 class="m94-game-title">MARATHON INFINITY</h2>
+                      <p class="m94-game-year">1996</p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    class="a94-play"
+                    class="m94-play"
                     data-action="launch"
                     data-scenario="marathon-infinity"
                   >
-                    <span class="a94-play-glyph" aria-hidden="true">▸</span>
-                    <span class="a94-play-label" data-role="play-label">PLAY</span>
+                    <span class="m94-play-glyph" aria-hidden="true">▸</span>
+                    <span class="m94-play-label" data-role="play-label">PLAY</span>
                   </button>
                 </div>
 
-                <div class="a94-progress" data-role="progress" data-scenario="marathon-infinity" hidden>
-                  <div class="a94-progress-track">
-                    <div class="a94-progress-fill" data-role="progress-fill"></div>
+                <div class="m94-progress" data-role="progress" data-scenario="marathon-infinity" hidden>
+                  <div class="m94-progress-track">
+                    <div class="m94-progress-fill" data-role="progress-fill"></div>
                   </div>
-                  <p class="a94-progress-label" data-role="progress-label"></p>
+                  <p class="m94-progress-label" data-role="progress-label"></p>
                 </div>
               </article>
             </div>
 
-            <p class="a94-error" data-role="error-text" hidden></p>
+            <p class="m94-error" data-role="error-text" hidden></p>
           </div>
         </section>
 
-        <aside class="a94-drawer" data-role="controls-drawer" hidden>
-          <div class="a94-drawer-head">
+        <aside class="m94-drawer" data-role="controls-drawer" hidden>
+          <div class="m94-drawer-head">
             <span>CONTROLS</span>
-            <button type="button" class="a94-link" data-action="close-controls">Close</button>
+            <button type="button" class="m94-link" data-action="close-controls">Close</button>
           </div>
-          <dl class="a94-keys a94-keys-featured">
+          <dl class="m94-keys m94-keys-featured">
             <div><dt>Tab</dt><dd>Doors, Switches &amp; Terminals</dd></div>
             <div><dt>M (- / =)</dt><dd>Overlay Map (Zoom)</dd></div>
             <div><dt>Esc</dt><dd>Exit Terminal / Pause</dd></div>
           </dl>
-          <dl class="a94-keys">
+          <dl class="m94-keys">
             <div><dt>W A S D</dt><dd>Move &amp; Strafe (Always Run)</dd></div>
             <div><dt>Mouse</dt><dd>Look &amp; Aim</dd></div>
             <div><dt>Left Click / Space</dt><dd>Primary Fire</dd></div>
@@ -307,46 +307,46 @@ export function mountPlayerShell(
             <div><dt>F8 / /</dt><dd>Crosshair / FPS Counter</dd></div>
             <div><dt>P (Main Menu)</dt><dd>Preferences, Gamma &amp; Rebind</dd></div>
           </dl>
-          <p class="a94-drawer-note">
+          <p class="m94-drawer-note">
             The Marathon trilogy has no jump, crouch, or manual reload (weapons reload automatically when empty).
           </p>
         </aside>
 
-        <aside class="a94-drawer" data-role="saves-drawer" hidden>
-          <div class="a94-drawer-head">
+        <aside class="m94-drawer" data-role="saves-drawer" hidden>
+          <div class="m94-drawer-head">
             <span>SAVES</span>
-            <button type="button" class="a94-link" data-action="close-saves">Close</button>
+            <button type="button" class="m94-link" data-action="close-saves">Close</button>
           </div>
-          <p class="a94-saves-copy">
+          <p class="m94-saves-copy">
             Pattern Buffer saves are stored locally per game in this browser. Export a .zip backup to keep or transfer progress across browsers.
           </p>
-          <div class="a94-saves-actions">
-            <button type="button" class="a94-drawer-btn" data-action="export-saves">
+          <div class="m94-saves-actions">
+            <button type="button" class="m94-drawer-btn" data-action="export-saves">
               Export Saves (.zip)
             </button>
-            <label class="a94-drawer-btn" data-role="import-saves-trigger">
+            <label class="m94-drawer-btn" data-role="import-saves-trigger">
               Import Saves (.zip)
               <input type="file" accept=".zip" hidden data-role="import-saves-input" />
             </label>
           </div>
-          <p class="a94-drawer-status" data-role="saves-status" hidden></p>
+          <p class="m94-drawer-status" data-role="saves-status" hidden></p>
         </aside>
 
-        <div class="a94-aim-pill" data-role="aim-pill" hidden>
+        <div class="m94-aim-pill" data-role="aim-pill" hidden>
           AIM UNLOCKED · CLICK OR PRESS A KEY TO RESUME
         </div>
 
-        <div class="a94-drop-cover" data-role="drop-cover" hidden>
+        <div class="m94-drop-cover" data-role="drop-cover" hidden>
           <span>DROP SCENARIO .ZIP TO PLAY</span>
         </div>
       </main>
 
-      <footer class="a94-footer">
+      <footer class="m94-footer">
         <span>
           UNOFFICIAL BROWSER PORT · NOT AFFILIATED WITH BUNGIE · POWERED BY
           <a href="https://alephone.lhowon.org/" target="_blank" rel="noopener noreferrer">ALEPH ONE</a>
           ·
-          <a href="https://github.com/jackdimarco/aleph94" target="_blank" rel="noopener noreferrer">SOURCE (GPL-3.0)</a>
+          <a href="https://github.com/jackdimarco/marathon94" target="_blank" rel="noopener noreferrer">SOURCE (GPL-3.0)</a>
         </span>
       </footer>
     </div>
@@ -590,10 +590,10 @@ export function mountPlayerShell(
       const module = await loadAlephOneModule(canvasEl, {
         audioContext,
         onLog: (line) => {
-          console.info(`[aleph94] ${line}`);
+          console.info(`[marathon94] ${line}`);
         },
         onErrorLog: (line) => {
-          console.warn(`[aleph94] ${line}`);
+          console.warn(`[marathon94] ${line}`);
         },
       });
 
@@ -645,10 +645,10 @@ export function mountPlayerShell(
       const module = await loadAlephOneModule(canvasEl, {
         audioContext,
         onLog: (line) => {
-          console.info(`[aleph94] ${line}`);
+          console.info(`[marathon94] ${line}`);
         },
         onErrorLog: (line) => {
-          console.warn(`[aleph94] ${line}`);
+          console.warn(`[marathon94] ${line}`);
         },
       });
 

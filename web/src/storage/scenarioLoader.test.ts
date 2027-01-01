@@ -22,12 +22,12 @@ describe('TRILOGY_SCENARIOS', () => {
   it('resolves local and CDN scenario base URLs cleanly', () => {
     expect(resolveScenarioBaseUrl(undefined)).toBe('/scenarios');
     expect(resolveScenarioBaseUrl('   ')).toBe('/scenarios');
-    expect(resolveScenarioBaseUrl('https://assets.aleph94.com/scenarios///')).toBe(
-      'https://assets.aleph94.com/scenarios',
+    expect(resolveScenarioBaseUrl('https://marathon94-assets.jdimarco.com/scenarios///')).toBe(
+      'https://marathon94-assets.jdimarco.com/scenarios',
     );
     expect(
-      buildScenarioArchiveUrl('Marathon-Data.zip', 'https://assets.aleph94.com/scenarios/'),
-    ).toBe('https://assets.aleph94.com/scenarios/Marathon-Data.zip');
+      buildScenarioArchiveUrl('Marathon-Data.zip', 'https://marathon94-assets.jdimarco.com/scenarios/'),
+    ).toBe('https://marathon94-assets.jdimarco.com/scenarios/Marathon-Data.zip');
   });
 });
 
